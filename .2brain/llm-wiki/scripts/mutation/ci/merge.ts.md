@@ -1,40 +1,42 @@
 ---
 source: scripts/mutation/ci/merge.ts
 source_sha256: 697d302a59ae949864db81906278168e1ad816fab87a3e76a94156bfb88c7f36
-context_sha256: a2f61f131dd1469a799c2045ec7dbc72df048d21de1f8695c2359b3846294ee3
-generated_at: 2026-12-19T06:05:45.884463+00:00
+context_sha256: 9b99ffd28f9204e0681db17d67f0e89dfa894664fb119c2eac6bcfcd66cfb46f
+generated_at: 2026-12-29T05:48:32.787589+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/ci/merge.ts
 
 ## Purpose
-Folds the Stryker reports from every shard of a GitHub mutation sweep into one report: one HTML page, one merged JSON report for the ratchet, and one run-page summary. It also overlays a local partial run onto a whole report, and trims the previous report down so a sweep can lay its shards over it.
+Folds the Stryker reports from every shard of a GitHub mutation sweep into one report: one HTML page, one `mutation.json` for the ratchet, and one run summary. It also overlays a local partial run onto a whole report, and trims the previous report down to the files a sweep will not replace.
 
 ## Key elements
-- `StrykerReport`, `ShardReport`, `MergeResult`: exported types. `StrykerReport` is the subset of Stryker's `mutation-testing-report-schema` that this file reads and writes. `ShardReport` pairs a `CiShard` plan entry with its report. `MergeResult` holds the merged report and the list of incomplete files.
-- `incompleteFiles(scope, finished)`: returns the scope files that finished shards did not fully cover. It judges coverage by line ranges (via `spanOf`), not by report contents. Stryker omits files that have no mutants, so a missing file can't be read as a failure.
+- `StrykerReport`, `ShardReport`, `MergeResult`: types for the subset of Stryker's report schema this file reads and writes, a finished shard (its plan entry plus its report), and the merge output (`report` plus `incomplete` file list).
+- `incompleteFiles(scope, finished)`: returns scope files whose line ranges are not fully covered by the finished shards' units. It judges by line ranges, not report contents, because Stryker omits files with no mutants from its report.
 - `mergeReports(finished, scope)`: the main merge.
-  - Each mutant takes the result of the first report that actually ran it.
-  - Mutant ids are renumbered and `coveredBy`/`killedBy` are remapped.
+  - Per file, it takes each mutant's result from the first report that actually ran it. Mutants are keyed by mutator, replacement and location.
+  - Test ids are re-keyed and mutant ids renumbered.
   - Incomplete files are left out of the result.
-  - The top-level fields come from the first report, minus its `config`.
-- `overlayReport(whole, partial)`: replaces the files the partial run measured and keeps every other file from the whole report. This is what `npm run mutation` does after a diff run. Ids are renumbered.
-- `carryOver(previous, mutable, covered)`: keeps the previous report's files that are still in scope and were not fully covered by a finished shard. It drops files a shard covered (even if they now have no mutants) and files that left the scope.
+  - The first report's top level is kept, minus `config`.
+- `overlayReport(whole, partial)`: files the partial run measured take the partial result. All other files keep the whole report's. Ids are renumbered. This is what `npm run mutation` does after a diff run.
+- `carryOver(previous, mutable, covered)`: keeps only files still in scope that no finished shard fully covered. A sweep lays its shards over this result.
 - Internal helpers:
-  - `mutantKey`: identifies a mutant by mutator, replacement and location.
-  - `skippedBySlice`: detects mutants marked `Ignored` with `SLICE_IGNORE_REASON`.
-  - `mergeTests`: re-keys tests by file, name and start line, and returns a `remap` function.
-  - `collectMutants` and `record`: gather each file's `ran` and `seen` mutant maps.
-- The file also has an HTML-related export that begins at the end of the visible content. Its doc says it embeds the merged report in Stryker's own HTML page, taken from a shard.
+  - `mergeTests` re-keys tests by file, name and start line, and returns a `remap` function for test-id lists.
+  - `collectMutants` and `record` gather each file's `ran` and `seen` mutant sets.
+  - `skippedBySlice` detects mutants marked `Ignored` with `SLICE_IGNORE_REASON`.
+- The file also contains HTML-page code, which starts after the `carryOver` section. The shown content cuts off there.
 
 ## Relationships
-- `slice-ignorer.ts`: supplies `SLICE_IGNORE_REASON`, which identifies mutants that a slice skipped because another slice's report holds their real result.
-- `waves.ts`: supplies the `CiShard` and `ScopeFile` types and the `spanOf` helper that `incompleteFiles` uses to compute line coverage.
-- `tests/unit/scripts/mutation/ci/merge.spec.ts`: the unit tests for this module.
+- `slice-ignorer.ts`: provides `SLICE_IGNORE_REASON`, which marks the mutants a slice skipped so that another report's real result wins.
+- `waves.ts`: provides the `CiShard` and `ScopeFile` types and `spanOf` (a unit's line span), which `incompleteFiles` uses.
+- `tests/unit/scripts/mutation/ci/merge.spec.ts` is the unit test for this module.
+- `cli.ts` and `run-tests.ts` sit in the same mutation tooling. The doc comments refer to `npm run mutation`, but the visible code does not show how they call this file.
 
 ## Notes
-- **Sliced files:** every slice's report lists all of the file's mutants. The ones that other slices ran are marked ignored, so a mutant counts as "ran" only in the report that actually ran it.
-- **Edge nodes:** a node crossing a slice edge runs in both neighbours, and the first report wins. `finished` must therefore be in a stable order.
-- **Incomplete files:** if some mutant was skipped by every slice (`ran.size < seen.size`), the file is also marked incomplete. The ratchet then records nothing for it instead of a partial score.
-- **Test ids:** Stryker numbers test ids per report, so they are re-keyed by file, name and line. In `overlayReport` the partial run comes first, so a test that both reports know keeps its newer entry.
+- Sliced files: each slice's report lists all of the file's mutants, and the ones other slices ran are marked ignored.
+- Edge nodes: a node crossing a slice edge runs in both neighbouring slices. The first report wins, so `finished` must be in a stable order.
+- A file where some mutant was skipped by every slice (`ran.size < seen.size`) is treated as incomplete. This should not happen when all slices finished.
+- Incomplete files are omitted from the merged report, so the ratchet records nothing for them instead of a partial score.
+- In `overlayReport`, the partial report is passed first to `mergeTests`, so a test known to both reports keeps its newer entry.
+- Further background is in `docs/build/mutation-testing.md#the-github-runs`.

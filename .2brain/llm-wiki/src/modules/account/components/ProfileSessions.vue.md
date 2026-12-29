@@ -1,48 +1,58 @@
 ---
 source: src/modules/account/components/ProfileSessions.vue
-source_sha256: 246f628dcc55245be6b988ba586287fbb0fa2e80fd2acf30917f45f68123a5f5
-context_sha256: 9e9e9d5d184e0016e4a56c669039040dbb0769b563155a548c310a5e4a5e86ff
-generated_at: 2026-12-14T10:09:53.025935+00:00
+source_sha256: cab6e90ada3a8a7952ab7287395525fb13d1f16986b893b0a7276f405ca67935
+context_sha256: ee51b6c8f05ce58233216964af05c710c11f651af51032599e7ac23f75528cc0
+generated_at: 2026-12-29T05:56:37.045566+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/ProfileSessions.vue
 
 ## Purpose
-Device-sessions panel for the account profile. It lists the visitor's live sign-ins as sessions, lets them revoke each one individually, and offers a "logout everywhere" button. Revoking the current session is allowed (the API treats it as a logout), so the component navigates away afterwards.
+The devices panel on the profile page. It lists the visitor's live sign-ins as sessions, flags the current one, and lets each be revoked individually. It also has a "log out everywhere" button for when a credential leaks.
 
 ## Key elements
-- **Named `<script>` block**: sets `name: 'ProfileSessions'` for devtools and `<KeepAlive>`, because `<script setup>` cannot declare a name.
-- **`handleRevoke(sessionId, current)`**: sets `revokingId`, clears any earlier error, and calls `revokeSession(sessionId, { current })`. On success it toasts `profile-page.sessions-revoked` via `addMessage`. If the revoked session was the current one, it pushes the `Logout` route. Failures go to `reportSessionsActionError`. `revokingId` is reset in `finally`.
-- **`handleLogoutEverywhere`**: wrapped in `singleFlight`. It opens a confirm dialog (`useDialogStore().confirm`, color `error`). If accepted, it clears the error, calls `logoutEverywhere()`, then pushes the `Home` route. Failures are reported through the shared error. There is no success toast.
-- **`revokingId`**: a ref holding the id of the row being revoked. It drives the `loading` state of that row's button only. The store's page-wide `loading` flag is deliberately not used, since it put every button into a loading state whenever anything on the page fetched.
-- **`useBlockingError()`**: one shared instance (`message`, `report`, `clear`) for both row revokes and logout-everywhere. It is rendered by `InlineErrorAlert` above the list.
-- **`onMounted(fetchSessions)`**: loads the list. This load is ambient, so it does not use the blocking alert.
-- **`actionSize`**: from `useTouchFriendlySize`. The revoke button is compact from `sm` up and 44 px below that.
-- **Template**:
-  - Each session row shows the device (if present), the id, and a "current" chip.
-  - It shows started, last-used (only if `lastUsedAt` is set) and expiry dates, formatted with `formatDateTime`.
-  - The revoke button's aria-label differs for the current session and for named sessions.
-  - The logout-everywhere button is always shown, even when the list is empty.
-  - `data-test` hooks: `profile-sessions`, `sessions-action-error`, `sessions-list`, `session-item`, `session-device`, `session-current`, `session-started`, `session-last-used`, `session-revoke`, `sessions-logout-everywhere`.
+- **`export default { name: 'ProfileSessions' }`**: a separate plain `<script>` block that gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare one.
+- **`sessions`**: reactive list from the sessions store. The template renders one `v-list-item` per session. It shows device (if any), id, a "current" chip, and started, last-used (if any) and expires dates via `formatDateTime`.
+- **`revokingId`**: a ref holding the session being revoked. It is tracked per row instead of using the store's page-wide `loading`, so only the pressed row shows a spinner. The other rows' revoke buttons are disabled while one revoke is in flight.
+- **`handleRevoke(sessionId, current)`**: wrapped in `singleFlight`, so a press made while a revoke is in flight is dropped. It does the following:
+  - It clears any previous error and calls `revokeSession(sessionId, { current })`.
+  - If the session was the current one, it navigates to the `Logout` route.
+  - It then toasts `profile-page.sessions-revoked`.
+  - A failure goes to `reportSessionsActionError`.
+  - `revokingId` is reset in `finally`.
+- **`handleLogoutEverywhere`**: also wrapped in `singleFlight`.
+  - It opens a confirm dialog via `useDialogStore().confirm` (error colour) and does nothing if declined.
+  - It then calls `logoutEverywhere()`.
+  - On success it pushes to `Home`, but only if `route.name` is unchanged from when the user pressed.
+  - On failure it calls `offerToFinishSignOut(router, true)` without awaiting it.
+  - `isSigningOutEverywhere` drives the button's loading state.
+- **`useBlockingError()`**: supplies `sessionsActionError`, `reportSessionsActionError` and `clearSessionsActionError`. A failed revoke is shown in an `InlineErrorAlert` above the list.
+- **`onMounted(fetchSessions)`**: loads the list on mount. Its errors are ambient, not shown in the inline alert.
+- **`useTouchFriendlySize()`**: sets the revoke button size, compact from `sm` up and 44 px below that.
+- **`data-test` hooks**: `profile-sessions`, `sessions-action-error`, `sessions-list`, `session-item`, `session-device`, `session-current`, `session-started`, `session-last-used`, `session-revoke` and `sessions-logout-everywhere`.
 
 ## Relationships
-- **`src/modules/account/stores/sessions.ts`** (`useAccountSessionsStore`): supplies `sessions` (via `storeToRefs`), `fetchSessions` and `revokeSession`.
-- **`src/modules/account/stores/auth.ts`** (`useAccountAuthStore`): supplies `logoutEverywhere`.
-- **`src/modules/account/views/Profile.vue`**: the profile view in the same module, listed as a graph neighbor of this component.
-- **`src/modules/account/tests/confirm-once.spec.ts`** and **`src/modules/account/tests/profile-sessions-last-used.spec.ts`**: tests covering this component. By their names, they cover the single-flight confirmation and the last-used row.
-- **`src/modules/account/index.ts`** and **`src/infrastructure/utils/logger.ts`**: listed as graph neighbors, but this file shows no direct use of either.
-- **Shared helpers**:
-  - `useBlockingError`
-  - `formatDateTime`
-  - `singleFlight`
+- **`stores/sessions.ts`** (`useAccountSessionsStore`): provides `sessions`, `fetchSessions` and `revokeSession`.
+- **`stores/auth.ts`** (`useAccountAuthStore`): provides `logoutEverywhere`.
+- **`unfinished-sign-out.ts`**: `offerToFinishSignOut` is the fallback when logout everywhere fails.
+- **`views/Profile.vue`**: the profile view that hosts this panel.
+- **`index.ts`**: the account module entry. This file doesn't import it.
+- **Tests**: `confirm-once.spec.ts`, `profile-sessions-everywhere.spec.ts`, `profile-sessions-last-used.spec.ts` and `profile-sessions-revoke-own.spec.ts` cover its behaviour, probably through the `data-test` selectors.
+- **Shared infrastructure**:
+  - `useBlockingError`, `formatDateTime` and `singleFlight`
   - `routerLinkI18n`
   - `useDialogStore`
   - `useTouchFriendlySize`
   - `InlineErrorAlert`
-  - `useNotificationsStore` from `@guebbit/vue-toolkit`
+  - `useNotificationsStore` from `@guebbit/vue-toolkit` (used for toasts)
 
 ## Notes
-- The error-handling split follows the same pattern as the products module's list component: write actions share one blocking alert above the list, and the list's own load stays ambient. See `docs/understand/request-flow.md`.
-- `singleFlight` guards logout-everywhere against repeated clicks, so only one confirmation dialog is open at a time.
-- The template comment explains why `lines="false"` is set on `v-list`: it lifts Vuetify's one-line subtitle clamp so the dates can show in full.
+- Revoking the current session counts as a logout on the API side. The page navigates to `Logout` afterwards, and the success toast is added after that navigation.
+- Error handling is split by action:
+  - A failed revoke is blocking and shown inline above the list.
+  - A failed logout everywhere opens the unfinished sign-out flow.
+  - A failed list load is ambient.
+- After a successful logout everywhere, the `Home` redirect is skipped if the visitor has already navigated elsewhere. There is no success toast, because the session ends and the page leaves.
+- The `eslint-disable` on the un-awaited `offerToFinishSignOut` call relies on that function never rejecting.
+- The file's header comments point to `docs/understand/request-flow.md` for the request-flow background.

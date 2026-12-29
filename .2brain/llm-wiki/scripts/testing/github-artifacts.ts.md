@@ -1,31 +1,38 @@
 ---
 source: scripts/testing/github-artifacts.ts
-source_sha256: c90bf02fd87d9e46143b0275e6dc3daa4cc191e4f6c4633686d2a684b75b0194
+source_sha256: 07bf0f0806fdb6c4b392d2a8db505d36193aa769550a50a6afa418861859e801
 context_sha256: cb72faeca59d52b3cf96b814d13fef0071db072a0e28471f9d1b36c267e93637
-generated_at: 2026-12-19T06:06:55.832138+00:00
+generated_at: 2026-12-29T05:48:50.908755+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/github-artifacts.ts
 
 ## Purpose
-Decides which uploaded GitHub Actions artifact a `pull-*` script should download: the newest unexpired artifact of a given name, produced by a run on `main`. It is shared by the mutation report and the Lighthouse baseline. The module is pure. It does no GitHub calls and writes no files.
+Decides which uploaded GitHub Actions artifact a `pull-*` script should download: the newest unexpired artifact of a given name, produced by a run on this repository's own `main`. It is shared by the mutation report and the Lighthouse baseline. The module is pure. It only selects from a list, and it makes no GitHub calls and writes no files.
 
 ## Key elements
-- `ARTIFACT_BRANCH` is the constant `'main'`. Only runs on this branch count, because they measured the code this checkout compares against.
-- `GitHubArtifact` is an interface for the fields used from GitHub's "list artifacts for a repository" response:
+- `ARTIFACT_BRANCH` is the constant `'main'`. It names the branch whose runs measure the code this checkout is compared against.
+- `GitHubArtifact` is an interface for one entry from GitHub's "list artifacts for a repository" endpoint. It declares only the fields this file reads:
   - `name`
   - `expired`
-  - `created_at` (ISO-8601)
-  - `workflow_run.id` (the id that `gh run download` takes)
-  - `workflow_run.head_branch`
-- `newestArtifact(artifacts, name)` filters to artifacts that match the name, are not expired, and come from a run whose `head_branch` is `ARTIFACT_BRANCH`. It sorts them newest first by `created_at` and returns the first one, or `undefined` if none match. The input order doesn't matter.
+  - `created_at` (an ISO-8601 string)
+  - `workflow_run`, with `id`, `head_branch`, and the optional `repository_id` and `head_repository_id`
+- `newestArtifact(artifacts, name)` returns the newest matching `GitHubArtifact`, or `undefined` if none qualifies. The input can be in any order. An artifact qualifies only if all of these hold:
+  - Its name equals `name`.
+  - It is not expired.
+  - Its run's `head_branch` is `ARTIFACT_BRANCH`.
+  - `head_repository_id` is a number and equals `repository_id`.
+
+  Candidates are sorted by `created_at` descending, and the first one is returned.
 
 ## Relationships
-- `scripts/testing/pull-artifact.ts` makes the GitHub calls and writes the files. It supplies the artifact list to `newestArtifact` and uses the result.
-- `tests/unit/scripts/testing/github-artifacts.spec.ts` is the unit test for this module.
+- `scripts/testing/pull-artifact.ts` does the GitHub API calls and file writes. It uses this module to choose which artifact to download. The artifact's `workflow_run.id` is what `gh run download` takes.
+- `tests/unit/scripts/testing/github-artifacts.spec.ts` is the unit test for this selection logic.
 
 ## Notes
+- A matching branch name is not enough. A fork can also have a `main`, so the head repository must be the same as the run's own repository. This excludes runs that measured fork code.
+- Both repository ids are optional in GitHub's schema. Two missing ids would compare equal, so an artifact without a numeric `head_repository_id` is refused.
 - Expired artifacts still appear in GitHub's listing but can't be downloaded, so they are filtered out.
-- Artifacts from runs on other branches are skipped. They measured that branch's code, not `main`'s.
-- The sort uses `localeCompare` on the ISO-8601 `created_at` strings, and `toSorted` leaves the input array unchanged.
+- `created_at` is compared with `localeCompare`, which works because the timestamps are ISO-8601 strings.
+- The code points to `docs/build/mutation-testing.md#the-sweep-holds-no-write-access` for background.

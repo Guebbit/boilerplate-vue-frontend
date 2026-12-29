@@ -1,39 +1,45 @@
 ---
 source: src/modules/locales/views/LocalesList.vue
-source_sha256: 35017252fb993e52c9ae4aaa48f9206beaf65b078f9f130e6fb76e0eea21f9c6
-context_sha256: 98479b70ac176601f6e85b877837bd5165027e4ba597afc0f4080b2053a94f75
-generated_at: 2026-12-14T10:51:13.450929+00:00
+source_sha256: 85961eea8b362b64e744652475d6e6fdd42a0c318699dfe69a5ea45578aca59c
+context_sha256: c0be10d65aef8c318d5e0636cacc427ecd9f94fcfdc10c0a190dff7b40d70c8b
+generated_at: 2026-12-29T06:05:19.603117+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/views/LocalesList.vue
 
 ## Purpose
-Route view for the languages board: a CRUD screen over the merged language manifest. It lists `Language` rows from both tiers, writes through the locales store's language wrappers, and opens the shared create/edit dialog. `static`-only languages (deployed files with no dynamic record) are shown with their facts but no action buttons. `active` never hides a row here; it only controls whether visitors can select the language.
+Route view for the languages board: a CRUD screen over the merged language manifest. It lists every `Language` the deployment offers (both `static` and dynamic tiers), writes through the locales store's explicit language wrappers, and opens the shared create/edit dialog. `static`-only rows are shown read-only, with no action buttons. `active` never hides a row here. It only controls whether visitors can select the language.
 
 ## Key elements
-- **Named component block** — a plain `<script>` exporting `name: 'LocalesListPage'`, which gives the SFC a stable name for devtools and `<KeepAlive>`.
-- **Store slice** — `capabilities`, `apps`, `defaultLocale`, `fallbackLocale` and `loading` come from `storeToRefs(useLocalesStore())`.
-- **`tableHeaders`** — a computed list of `CoreDataTableHeader<Language>` columns: tag, name, native name, direction, apps, source, entries, revision, active, and a `synthetic` actions column rendered through the `item.actions` slot.
-- **`openCreate` / `openEdit`** — open the dialog with `editing` unset (create) or set to a row (edit). `openEdit` also calls `fetchLanguage(tag)`, because only the item read supplies the `ETag` that the save sends as `If-Match`.
-- **`handleSave`** — calls `editLanguage` (name, nativeName, direction) or `createLanguage`, toasts success and closes the dialog. On failure it first tries `handleStaleSave`. Otherwise it passes the error to the dialog's `applyServerErrors` and falls back to `reportSaveError` for unmapped errors.
-- **`useStaleRecord`** — handles a 412 on save. `reloadLatest` re-fetches the language, closes the dialog, waits a tick and reopens it on the fresh row.
-- **`handleSwitch`** — wrapped in `singleFlight`. It calls `activateLanguage` or `deactivateLanguage` and toasts the result. Errors go to `reportDeleteError`.
-- **`handleDelete`** — wrapped in `singleFlight`. It shows a `useDialogStore().confirm` that names the cost, with a different message for an active language and a pluralised entry count. If accepted, it calls `removeLanguage`.
-- **`useBlockingError` instances** — one for the dialog (`saveError`) and one for row actions (`deleteError`, shown in an alert above the board).
-- **`appKind(id)`** — looks up an app's kind for chip colour and hint, defaulting to `frontend`.
-- **`load` / `loadFailed` / `onAmbientError`** — on mount, fetches languages and apps. Failures are toasted. A failed languages read also sets `loadFailed`, so the page doesn't claim there are no languages.
-- **`rowActionSize`** — from `useTouchFriendlySize`, used to size the row buttons.
-- **Template** — root `#locales-list-page` with an intro text and a `dictionary-link` button to the `LocalesDictionary` route via `routerLinkI18n`. The rest of the template is not covered here.
+- **Component name block**: a separate `<script>` block exports `name: 'LocalesListPage'`, because `<script setup>` can't declare a name. The name is used by devtools and `<KeepAlive>`.
+- **Store bindings**: `useLocalesStore()` is held whole. `storeToRefs` supplies `capabilities`, `apps`, `defaultLocale`, `fallbackLocale` and `loading`.
+- **`tableHeaders`**: computed `DataTable` columns (tag, name, nativeName, direction, apps, source, entryCount, revision, active, plus a synthetic `actions` column). Titles come from i18n keys under `locales-list-page.*`.
+- **`formOpen` / `editing` / `languageDialog`**: dialog state. `editing` is the row being edited, and `undefined` means create. `languageDialog` is a ref to `LanguageFormDialog`, used for its `applyServerErrors`.
+- **`useBlockingError` (two instances)**:
+  - `saveError` with `reportSaveError`, `warnSaveError` and `clearSaveError` is shown inside the dialog.
+  - `deleteError` with `reportDeleteError` and `clearDeleteError` is for row actions (activate, deactivate, delete) and is shown in one alert above the board.
+- **`openCreate()`**: clears `editing`, opens the dialog, resets `conflict` and clears the save error.
+- **`openEdit(language)`**: opens the dialog on the row, then calls `localesStore.fetchLanguage(tag)`. That per-item read supplies the `ETag` the save later sends as `If-Match`. If the fresh `name`, `nativeName` or `direction` differs from the row, `conflict` is set and Save stays locked.
+- **`conflict`**: a ref that locks Save until "Reload latest".
+- **`useStaleRecord`**: handles a 412 on save. `reloadLatest` re-fetches the language, closes the dialog, waits a `nextTick`, then reopens it on the fresh row so the form refills and the `ETag` refreshes. It exposes `isStale` and `handle` (used as `handleStaleSave`).
+- **`rereadIfUnanswered(error)`**: re-fetches the language list when a write got no answer (unanswered, or a 502/504), since the write may have succeeded. It is not awaited.
+- **`handleSave(fields)`**: edits (`name`, `nativeName`, `direction`) or creates (all fields). It shows a success toast through `addMessage`, tracks `savingLanguage`, and closes the dialog on success. On failure:
+  - A stale 412 sets `conflict`.
+  - Other errors trigger `rereadIfUnanswered`.
+  - `applyServerErrors` maps errors to form fields, falling back to `reportSaveError`.
+  - It returns early if `conflict` is set, so Enter or a script can't submit past the locked button.
+- **`handleSwitch(language, active)`**: wrapped in `singleFlight`. Calls `activateLanguage` or `deactivateLanguage`, toasts on success, and reports failure through `deleteError`.
+- **`handleDelete(language)`**: wrapped in `singleFlight`. Opens `useDialogStore().confirm(...)` with a message that names the entry count, and a different one for active languages. The delete itself is offered only when the server's `actions.delete` allows it. The rest of the handler is beyond what this page documents.
+- **Other imports**: `useTouchFriendlySize` (`rowActionSize` for the row buttons), `useAmbientError` (`onAmbientError`), and `isAnswered`/`absentIs`. UI pieces are `ListEmptyState`, `InlineErrorAlert`, `DataTable` and lucide icons.
 
 ## Relationships
-- **`src/modules/locales/store.ts`** — `useLocalesStore` supplies all data and writes: `fetchLanguages`, `fetchLanguage`, `fetchApps`, `createLanguage`, `editLanguage`, `activateLanguage`, `deactivateLanguage` and `removeLanguage`.
-- **`src/modules/locales/components/LanguageFormDialog.vue`** — the create/edit dialog. The view holds a ref to it to call `applyServerErrors`, and renders `saveError` through its `error` slot.
-- **`src/infrastructure/utils/logger.ts`** — no direct use in the visible part of this file.
-- **`src/modules/locales/tests/languages-list-actions.spec.ts`, `src/modules/locales/tests/confirm-once.spec.ts`** — specs for this view's row actions and its confirm-once behaviour. The latter likely relates to the `singleFlight`-wrapped delete confirm.
-- **Shared helpers** — `useBlockingError`, `useStaleRecord`, `useAmbientError`, `singleFlight`, `useDialogStore`, `useTouchFriendlySize`, `DataTable`, `InlineErrorAlert`, `ListEmptyState` and `useNotificationsStore` from `@guebbit/vue-toolkit` (for toasts).
+- **`../store.ts`**: the `useLocalesStore` data source. This view calls `fetchLanguage`, `fetchLanguages`, `createLanguage`, `editLanguage`, `activateLanguage` and `deactivateLanguage`.
+- **`../components/LanguageFormDialog.vue`**: the shared create/edit dialog. This view drives it with `formOpen`, `editing`, `conflict`, the save error and `handleSave`, and calls its `applyServerErrors`.
+- **`@/infrastructure/utils/logger.ts`**: listed as a graph neighbor. No direct use appears in the visible portion.
+- **Tests** (`confirm-once.spec.ts`, `dialog-save-lock.spec.ts`, `languages-list-actions.spec.ts`): specs for this view's behavior. By name they cover the single confirmation on delete, the Save lock during a conflict or save, and the row actions.
 
 ## Notes
-- The dialog's save failures appear inline or as field errors. Row-action failures appear in one alert above the board. Success outcomes are toasts.
-- `singleFlight` on `handleSwitch` and `handleDelete` guards against repeated triggers.
-- Switch and delete buttons are meant to show only when the server says the action would be accepted (for example `actions.delete`). The API deletes an active language directly, and the confirm message is the only friction.
+- Write failures are split by where they surface. Dialog saves block the dialog in place (`saveError`), and the success path uses a toast. Row actions use the board-level `deleteError` alert. The code points to `docs/understand/request-flow.md` for the rationale.
+- Row action buttons use the `item.actions` slot of the synthetic `actions` column and are shown only when the server says the action would be accepted.
+- Editing sends only `name`, `nativeName` and `direction`. `tag` is only used on create, and `active` goes through the separate switch actions.

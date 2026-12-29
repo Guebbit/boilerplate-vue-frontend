@@ -1,27 +1,42 @@
 ---
 source: src/ui/composables/use-hold-while-submitting.ts
-source_sha256: 2ad38d064c6ce3a35c9db0abefb8aae4e20413c66ac5f0fb5dac64b387193f3e
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T11:26:48.680486+00:00
+source_sha256: fe190aab4861546b3addaa3a90d683bf0b452c9c0d2afd6ba67d2fef2eaa9fbe
+context_sha256: 043aa9efd30f4c577f5df69eb7485e24dc5f6f66f5b0cd9efe71636315f0c1db
+generated_at: 2026-12-29T06:14:05.021417+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-hold-while-submitting.ts
 
 ## Purpose
-Keeps an edit form's hydration source still while a save is in flight. The store's update is optimistic: it patches the record and restores the old one if the save fails. If that were fed directly to `activateAutoHydrate`, the rollback would overwrite what the user typed. This composable ensures a change the server did not confirm never reaches the form.
+Provides `holdWhileSubmitting`, a composable that fills an edit form from its record without overwriting words the person has typed but not saved. The form is held (not re-hydrated) while a save is running and while it differs from its starting baseline. If the record changes under unsaved edits, that is reported as a conflict for the page to show. A save the server accepted becomes the new baseline. A save that got no answer may still have been stored, so what it sent is not treated as a colleague's change.
 
 ## Key elements
-- `holdWhileSubmitting(busy, source)`: generic (`T extends object`) function that returns a `ComputedRef<T | undefined>`.
-  - `busy`: a readonly ref indicating a save is in flight (documented as `useStructureFormValidation().isSubmitting`).
-  - `source`: a getter that reads the record into the form's shape. It returns `undefined` until the record is loaded.
-  - While `busy` is true, it returns the last held value and does not read `source`.
-  - When not busy, it reads `source()` and replaces the held value only if the `JSON.stringify` output differs from the held value's.
+- **`holdWhileSubmitting(state, source, recordId, onLanded?)`**: the main export.
+  - `state` is a `Pick` of `IStructureFormValidation` from `@guebbit/vue-toolkit` (`form`, `isDirty`, `isSubmitting`, `setForm`, `setInitialData`, `resetForm`).
+  - `source` reads the record into the form's shape, and is `undefined` until the record loads.
+  - `recordId` identifies the record. A different id always replaces the form.
+  - `onLanded` is called when the record turns out to hold everything the form shows, although no answer said so (a save thought lost was taken).
+- **`HeldForm<T>`**: the return type, with three members:
+  - `conflict`: a `ComputedRef<boolean>`, true when a record field changed to a value the form neither shows nor sent. The page locks Save until the form is reset.
+  - `saved(sent)`: call once the server took a save. The record becomes the new start. Fields untouched since sending take the stored value (which may be trimmed), and words typed since stay.
+  - `refused()`: call when the server refused the last press. It drops the last recorded attempt, so the same value seen later counts as somebody else's.
+- **Internal state**:
+  - `start` and `startId` hold the baseline record and its id.
+  - `attempts` is the list of form snapshots taken each time `isSubmitting` turns true. The watcher on it uses `flush: 'sync'`.
+- **`asStored` / `same`**: compare values as the server would store them. Strings are trimmed, and null or undefined become `''`. Comparison is done with lodash `isEqual`.
+- **`isKnown`**: a record field is "known" if it equals the baseline value, or equals a value a press sent. A sent value counts only while the person still has the field changed from the baseline.
 
 ## Relationships
-No dependency-graph neighbors. It imports only `computed`, `ComputedRef` and `Ref` from `vue`. According to its doc comments, its output is meant to feed `activateAutoHydrate`, and `busy` comes from `useStructureFormValidation().isSubmitting`. Neither is imported here.
+- Depends on `vue` (`computed`, `shallowRef`, `watch`), `lodash-es` (`isEqual`) and the `IStructureFormValidation` type from `@guebbit/vue-toolkit`.
+- The doc comment points to `docs/understand/request-flow-strategies.md#forms-and-late-answers`.
+- The graph lists `scripts/mutation/ci/merge.ts` and `tests/cross-cutting/module-map.spec.ts` as neighbors. The file content shows no direct interaction with either, so the link is likely only structural, such as a mutation-testing script or a module-map test that covers it.
 
 ## Notes
-- Because the same object is returned for an equal record, a rolled-back save (old content again) triggers no hydration. A saved one (new content) does, which also becomes the form's new baseline.
-- Equality is structural (`JSON.stringify`), since the record's identity changes on every patch and rollback. Values that JSON does not represent faithfully (e.g. `undefined` fields, functions, key order differences) can affect the comparison.
-- The held value lives in a closure variable, not reactive state, so each call has its own independent hold.
+- The main watcher is `immediate` and tracks `isSubmitting`, `isDirty`, `recordId` and `JSON.stringify(source())`. It tracks the record's content rather than its identity, so a patch and its rollback do not trigger it.
+- The watcher does nothing while submitting or when `source()` is `undefined`. It also does nothing when the same record is unchanged from the baseline.
+- If the record is different or the form is not dirty, the watcher re-baselines (`setInitialData`), clears `attempts` and calls `resetForm`.
+- If the form is dirty, the watcher adopts the record only when every record field is known. Fields still as sent take the stored value, the baseline moves, and `attempts` is cleared. `onLanded` fires if the form is no longer dirty afterwards.
+- `saved` keeps only the last attempt, because an earlier request's answer may still be pending. `refused` removes the last one.
+- Attempt snapshots are shallow copies because the form may hold a `File`.
+- `conflict` is false while submitting, when the form is not dirty, or before the record or baseline exists.

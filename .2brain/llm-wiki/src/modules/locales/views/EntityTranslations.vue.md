@@ -1,45 +1,47 @@
 ---
 source: src/modules/locales/views/EntityTranslations.vue
-source_sha256: 54adbc1a9fdb7533ccb87d03194376c816fa5559dc86eb3621977fc525023cd4
-context_sha256: 586eca6fee09fd43af2bc914e8bf5f881910c49766783dbd658ccc3801777f3b
-generated_at: 2026-12-24T23:40:48.773704+00:00
+source_sha256: f95a5a91b214f2a9c9eb07ac6dd11192e139997e46eec68eacd7d4916f1c369f
+context_sha256: 9bc269d10f5d8c1c135cc225674554b4d766bacda4a7d6c8fb8d2544a58d0cc4
+generated_at: 2026-12-29T06:04:28.969721+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/views/EntityTranslations.vue
 
 ## Purpose
-The generic translation screen for any `translatables`-registered entity. It reads and writes `GET`/`PATCH /translations/{entityType}/{id}` and shows one tab per non-default language. Each tab edits the entity's translated fields. The entity's own default-language text appears read-only beside them, and out-of-date rows are flagged. Entry requires `translations.read` (the route's `meta.can`), and saving requires `translations.update`. The field list comes from the response's `fields`, which is the registry's declared list. It is not guessed from the fetched rows.
+The generic translation screen for any `translatables`-registered entity. It reads and patches `/translations/{entityType}/{id}`. It shows one editable tab per non-default language, with the entity's own (default-language) text read-only beside each field and a flag on rows that are out of date. Entry requires `translations.read` (the route's `meta.can`). Saving requires `translations.update`.
 
 ## Key elements
-- **Named script block**: exports `name: 'EntityTranslationsPage'` for devtools and `<KeepAlive>`, alongside `<script setup>`.
-- **`entityType` / `entityId`**: computed from the route params.
-- **`source`, `outdatedTags`, `rows`, `fieldNames`**: state filled by the last fetch. These are the default-language text, the locales whose rows are outdated, the raw rows, and the declared fields.
-- **`drafts`**: the editable state, keyed by locale. Each value is a field map to upsert, or `null` for a tab marked for removal.
-- **`originalTags`**: the locales the last fetch had rows for. It decides whether removing a tab sends `null` or just drops the tab.
-- **`translatableLocales`**: the store's `capabilities` minus the fallback locale.
-- **`openTags`**: from `useTranslationTabOrder`, with the fallback locale first.
+- **Component name block**: a plain `<script>` block that sets `name: 'EntityTranslationsPage'`. `<script setup>` can't declare a name itself.
+- **Route-derived refs**: `entityType` and `entityId` are computed from `route.params`.
+- **Store state** (from `useLocalesStore` via `storeToRefs`): `capabilities` (the language manifest), `fallbackLocale`, `loading`, and `savingEntityTranslations` (aliased `saving`).
+- **`translatableLocales`**: the manifest minus the fallback locale.
+- **Fetched state**: `source` (default-language text), `outdatedTags`, `rows`, `fieldNames`, `originalTags`. `fieldNames` comes from the response's own `fields`, the registry's declared list. It is not guessed from the rows.
+- **`drafts`**: the editable state, one entry per open locale. An entry is either a field map or `null`, meaning the tab is marked for removal.
+- **`openTags`**: the open tab order, from `useTranslationTabOrder`. The fallback locale comes first.
 - **`activeTab`**: the tab currently shown.
-- **`snapshotOf` / `baseline` / `isDirty`**: an order-independent JSON snapshot of the drafts. It is compared against the state `load()` last set.
-- **`load()`**: refetches languages and entity translations together, rebuilds all of the state above, and re-baselines. Failures go to toasts through `notifyErrorMessages`. A `watch` on `[entityType, entityId]` with `immediate: true` calls it.
-- **`handleAddLocale`**: opens a tab. It restores the fetched row's content if one exists. Otherwise it starts every declared field blank.
-- **`handleRemoveLocale`**: marks a previously fetched tab `null`, or deletes a tab opened this session. It moves `activeTab` if the removed tab was active.
-- **`handleSave`**: builds the body with `toUpdateEntityTranslationsBody(drafts)` and calls `saveEntityTranslations`. On success it toasts and reloads. On failure it first tries `handleStaleSave` and otherwise calls `reportSaveError`.
-- **`useBlockingError`**: holds the save button's in-place error (`saveError`), separate from toasts.
-- **`useStaleRecord`**: handles a 412 response. `reloadLatest` re-runs `load()` and discards the drafts.
-- **Template**: a back button to `LocalesList` via `routerLinkI18n`, an `entityType / entityId` label, and a card containing `TranslationTabs` (`v-model` on `activeTab`, with `add` and `remove` events). `InlineErrorAlert` is imported. The rest of the template is not covered here.
+- **`snapshotOf` / `baseline` / `isDirty`**: an order-independent string snapshot of the drafts, compared with the last load to detect unsaved changes.
+- **`start`, `attempts`, `conflict`**: non-reactive and reactive bookkeeping for reconciling drafts after a save. `conflict` keeps Save shut until "Reload latest".
+- **`load(place?)`**: fetches the languages and the entity's translations together, then rebuilds the page state. The optional `place` callback decides which drafts to show over the fresh rows. If it returns `undefined`, the screen stays as it is and `conflict` is raised.
+- **`watch([entityType, entityId])`**: runs `load()` on mount (`immediate`) and whenever either route param changes. It also resets `attempts`.
+- **`handleAddLocale(tag)`**: opens a tab. It restores the stored row's content if one existed, and otherwise starts every field blank.
+- **`handleRemoveLocale(tag)`**: closes a tab. A tab the last fetch had a row for is set to `null`. A tab opened only this session is dropped.
+- **`useBlockingError()`**: provides `saveError`, `reportSaveError`, `warnSaveError` and `clearSaveError`. A save failure blocks the Save button in place instead of going to the toast queue.
+- **`useStaleRecord(...)`**: provides `isStale`, `handleStaleSave`, `reloadLatest` and `clearStale`. It handles the 412 case where something was written since the screen loaded.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before unsaved drafts are lost to navigation.
+
+The save handler and the template are beyond the visible portion of the file.
 
 ## Relationships
-- **`src/modules/locales/store.ts`** (`useLocalesStore`): supplies `capabilities`, `fallbackLocale`, `loading` and `savingEntityTranslations` (aliased to `saving`). It also supplies the actions `fetchLanguages`, `fetchEntityTranslations` and `saveEntityTranslations`.
-- **`src/modules/locales/domain/index.ts`** (re-exporting `translation-drafts.ts`): provides `toUpdateEntityTranslationsBody`. It turns drafts into the PATCH body, with blank fields becoming `null`.
-- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but the visible part of the file doesn't use it.
-- **`src/modules/locales/tests/entity-translations-leave-guard.spec.ts`**: tests the unsaved-changes leave guard (`useLeaveGuard`).
-- **`src/modules/locales/tests/entity-translations-stale.spec.ts`**: tests the 412 stale-record handling.
-- **Shared helpers**: the file also imports `useLeaveGuard`, `useTranslationTabOrder`, `useBlockingError`, `useStaleRecord`, `notifyErrorMessages`, `useSessionStore`, `TranslationTabs`, `InlineErrorAlert`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
+- **`../store.ts`**: `useLocalesStore` supplies `fetchLanguages`, `fetchEntityTranslations`, the manifest, `fallbackLocale` and the saving flag.
+- **`../domain` (`index.ts`, `translation-drafts.ts`)**: imports `keepTypedSince`, `reconcileDrafts`, `toUpdateEntityTranslationsBody` and the `TranslationDrafts` type. These handle draft reconciliation and building the PATCH body, where blank fields become `null`.
+- **`@/infrastructure/utils/logger.ts`**: it is a graph neighbor, but the visible portion of the file doesn't use it.
+- **Shared infrastructure and UI**: `useSessionStore`, the error helpers (`absentIs`, `isAnswered`, `notifyErrorMessages`), `useBlockingError`, `useStaleRecord`, `useLeaveGuard`, `useTranslationTabOrder`, the `TranslationTabs` organism and the `InlineErrorAlert` molecule.
+- **Tests**: `entity-translations-blank-tab.spec.ts`, `entity-translations-leave-guard.spec.ts` and `entity-translations-stale.spec.ts` exercise this screen. `tests/unit/scripts/contracts/shared-rules.spec.ts` is a related contract test.
 
 ## Notes
-- `load()` refetches the language manifest every time. Who is signed in decides whether draft (inactive) languages appear, and the session can change under an open store.
-- A successful save does not call `markSaved` on the leave guard. The reload in place re-baselines the drafts.
-- Blank fields are sent as `null` to clear them. An empty string would be a 422, and a dropped key would keep the stored value.
-- Save failures block the button in place. Load failures use toasts, as the file's comment says, per `docs/understand/request-flow.md`.
-- A 412 means the entity was edited after the screen loaded. "Reload latest" replaces the drafts with the server's rows and refreshes the `ETag` for the next save.
+- The load and save errors are handled differently on purpose. A failed page load shows a toast. A failed save is a blocking in-place error on the Save button.
+- `fetchLanguages` is refetched on every `load()`, not cached, because the signed-in user decides whether the manifest includes draft (`active: false`) languages. Its failure is toasted separately so the rows are still placed. Their read already holds the new `ETag`.
+- The `attempts` list is cleared only if a fresh read differs from `start`, so a read that ran before a lost write landed doesn't forget what was sent.
+- Saving doesn't call `markSaved` on the leave guard, because a save reloads in place and re-baselines the drafts.
+- `start` is a `cloneDeep` copy, since the form fields edit `drafts` in place.

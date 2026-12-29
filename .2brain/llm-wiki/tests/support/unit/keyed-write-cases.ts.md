@@ -1,32 +1,32 @@
 ---
 source: tests/support/unit/keyed-write-cases.ts
 source_sha256: 456cd63ff207d4d2bdc6e1d96bd505e50459707d34a1c3e8e9d6b4787fde04ef
-context_sha256: 4922d332089ffa731ea97887c7a505fbcdfbdbf868f495fea6e1edd42b732198
-generated_at: 2026-12-19T06:31:59.062820+00:00
+context_sha256: fd15e1292e10113476f2474485edece66002fbd995e51734b1c412f397b5b255
+generated_at: 2026-12-29T06:19:52.448349+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/keyed-write-cases.ts
 
 ## Purpose
-A shared test helper that registers the standard set of Vitest cases every write sending an `Idempotency-Key` through `sendKeyed` must pass. It runs against the calling spec's own mocked `orvalMutator`. It checks that the same key is reused after a lost connection or the API's "first attempt still running" 409, and that a fresh key is used after a success or any stored answer.
+Shared Vitest helper that registers the cases every write sending an `Idempotency-Key` through `sendKeyed` must pass. Each store spec supplies its own mocked `orvalMutator` and calls this helper, so the key-reuse rules are checked the same way everywhere. The rules: reuse the same key after a lost connection or the API's "first attempt still running" 409, and use a fresh key after a success or any stored answer.
 
 ## Key elements
-- `keyedWriteCases(send)` is the only export. Call it inside the action's `describe`. It registers five tests (two parameterised cases, one single test, two more parameterised cases):
-  - **Same key resent** after a transport failure (`{ status: 0 }`) or `IDEMPOTENCY_IN_FLIGHT` (409). Each also checks that the first attempt rejects with that exact failure.
-  - **Fresh key** after a success.
-  - **Fresh key** after a 422 or a 500. Each also checks that the first attempt rejects with that exact failure.
-- `attempt(send, fail?)` (internal) records the current `orvalMutator` call count and optionally queues a one-time rejection with `mockRejectedValueOnce`. It then calls `send()` and returns `{ key, failure }`.
-- `keyAfter(before)` (internal) returns the first `Idempotency-Key` header found in the `orvalMutator` calls made after the given count.
-- `TRANSPORT_FAILURE`, `IN_FLIGHT` and `ANSWERS` (internal) are the canned failure fixtures.
+- `keyedWriteCases(send)` is the only export. Call it inside the action's `describe`. It registers these cases:
+  - Same key resent after a lost connection (`{ status: 0 }`) or after `IDEMPOTENCY_IN_FLIGHT` (409). The first attempt must reject with that exact failure object.
+  - Fresh key after a success.
+  - Fresh key after a 422 or a 500, with the first attempt rejecting with that exact failure.
+- `attempt(send, fail?)` sends once, optionally queuing `mockRejectedValueOnce(fail)`. It resolves to `{ key, failure }` and never rejects.
+- `keyAfter(before)` returns the `Idempotency-Key` header from the first `orvalMutator` call after the first `before` calls that carries one. This stops a later re-read from being mistaken for the attempt's own key.
+- Constants `TRANSPORT_FAILURE`, `IN_FLIGHT` and `ANSWERS` hold the simulated failures.
 
 ## Relationships
-- `src/infrastructure/http/index.ts`: supplies `orvalMutator`, which the file inspects for its recorded calls. The consuming spec must have mocked it.
-- `src/modules/notes/tests/store.spec.ts` and `src/modules/account/tests/auth-signup.spec.ts` are the consuming specs. They call `keyedWriteCases` with their own write action.
-- `src/infrastructure/utils/logger.ts` has no interaction visible in this file.
+- Imports `orvalMutator` from `src/infrastructure/http/index.ts` and inspects its mock calls via `vi.mocked`. The spec that uses this helper is responsible for mocking it.
+- Imports `IDEMPOTENCY_KEY_HEADER` from `@/infrastructure/http/idempotency.ts` to find the key in the request headers.
+- Used by `src/modules/notes/tests/store.spec.ts`, `src/modules/webhooks/tests/store.spec.ts` and `src/modules/account/tests/auth-signup.spec.ts`, each of which passes its own write as `send`.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not reference it.
 
 ## Notes
-- The spec's `orvalMutator` mock must answer the write with a valid body once the queued rejection has been used. Otherwise the second attempt in each case will not settle as a success.
-- `send` must be repeatable with the same arguments.
-- `keyAfter` takes the first request after the call count that holds the header, so a later re-read after the write is not mistaken for the attempt's own request.
-- Key comparison uses `toBe` on the strings. Reused-key cases assert equality, and fresh-key cases assert inequality.
+- The caller's `orvalMutator` mock must return a valid body after the rejected attempt, because the second attempt and the success case rely on it.
+- `send` must be repeatable with identical arguments.
+- Each `attempt` reads only the headers of calls made during that attempt, so earlier calls in the same test don't affect the result.

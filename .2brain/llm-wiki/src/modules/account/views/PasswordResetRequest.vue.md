@@ -1,39 +1,39 @@
 ---
 source: src/modules/account/views/PasswordResetRequest.vue
-source_sha256: cd96e5fb2c295148c4efcd2e2724e5974cf34f50aac6d5aa1e1957c204b461b9
+source_sha256: 718b51035df2299e71980ea28a17a21b151f203f53c7630f184bf7d805aaf369
 context_sha256: e005d033b5fad79f27876042c1855654f152e0b219305d63a577b3853501d04a
-generated_at: 2026-12-14T10:34:49.876211+00:00
+generated_at: 2026-12-29T06:01:06.077499+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/PasswordResetRequest.vue
 
 ## Purpose
-Public page where a visitor enters an email address to request a password reset token. The view's own doc comment says it always shows the same acknowledgement whether or not the account exists, so it does not reveal which accounts are registered. The e2e test is cited for that assertion.
+Public page where a visitor enters their email to request a password-reset token. It validates the email, sends the request (with an antibot token), and reports the outcome. The module doc says it shows the same acknowledgement whether or not the account exists, to avoid account enumeration.
 
 ## Key elements
-- **Named component block** (`<script lang="ts">`): sets `name: 'PasswordResetRequestPage'`. This gives the SFC a stable name for devtools and `<KeepAlive>`, since `<script setup>` cannot declare one.
-- **`useStructureFormValidation`**: from `@guebbit/vue-toolkit`. It manages the `{ email }` form state, using `usersSchema.pick({ email: true })` as the validation schema. It returns `form`, `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
-  - It is bound to the `FormCard`'s `<form>` element via a template ref (`card.value?.formElement`).
+- **Named script block**: exports `name: 'PasswordResetRequestPage'`, giving devtools and `<KeepAlive>` a stable name. `<script setup>` can't declare one.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): holds the `form` (`email`), `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
+  - The schema is `usersSchema.pick({ email: true })`.
+  - `formElement` comes from the `FormCard` ref.
   - It revalidates when `locale` changes.
-  - On invalid input it toasts `generic.fix-errors`.
-- **`submitForm`**:
-  1. Clears any previous blocking error.
-  2. Runs `handleSubmit`, which calls `requestPasswordReset(email, withAntibotToken(antibotToken))` and then toasts `password-reset-request-page.success`.
-  3. On failure, calls `applyServerErrors`. Errors the server maps to a field show on that field. Unmapped errors go to `reportRequestError`.
-- **`useBlockingError`**: provides `message`, `type`, `report` and `clear` for an API failure that names no field. It is shown inline next to the submit button instead of as a toast.
-- **`humanChecks` / `antibotToken`**: `useSlot('human-check')` returns the human-challenge components. They are rendered with `<component :is>`, and each one's `solved` event stores its token in `antibotToken`.
-- **Template**: a `FormCard` (size `md`) containing a `v-text-field` for email (`data-test="password-reset-email"`) and the human-check widgets. The `#after-submit` slot holds an `InlineErrorAlert` (`data-test="password-reset-request-error"`). The card's back link points to the `Login` route via `routerLinkI18n`.
+  - `onInvalid` shows a `generic.fix-errors` toast.
+- **`submitForm`**: clears the previous request error, then runs `handleSubmit`.
+  - On submit it calls `requestPasswordReset(email, withAntibotToken(sent))` inside `spendToken`.
+  - On success it shows a `password-reset-request-page.success` toast.
+  - On failure, `applyServerErrors` maps the error to the named field. Unmapped errors go to `reportRequestError`.
+- **`useBlockingError`**: provides `requestError`, `requestErrorType`, `reportRequestError` and `clearRequestError` for failures that name no field.
+- **`useAntibotToken`**: provides `antibotToken`, `resetSignal` and `spendToken`.
+- **`useSlot('human-check')`**: returns the human-challenge widgets, rendered dynamically. Each gets `reset-signal` and sets `antibotToken` on `@solved`. They attach unconditionally because the endpoint is always guarded by `humanChallengeGate`.
+- **Template**: a `FormCard` with a `v-text-field` for email, using `fieldErrorProps` and `data-test="password-reset-email"`. It has a back link to the `Login` route via `routerLinkI18n`. An `InlineErrorAlert` in the `#after-submit` slot (`data-test="password-reset-request-error"`) shows the blocking error.
 
 ## Relationships
-- **`src/modules/account/stores/auth.ts`**: `useAccountAuthStore().requestPasswordReset` sends the reset request.
-- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but this file does not import or use it.
-- **`src/modules/account/tests/password-reset-request-view.spec.ts`**: the spec for this view.
-- **`src/modules/account/views/TwoFactorChallenge.vue`**: listed as a graph neighbor. This file has no direct reference to it.
+- **`../stores/auth.ts`**: `useAccountAuthStore().requestPasswordReset` sends the reset email request.
+- **`src/infrastructure/utils/logger.ts`**: it is a graph neighbor, but this file doesn't use it.
+- **`../tests/password-reset-request-view.spec.ts`**: the spec for this view.
+- **`TwoFactorChallenge.vue`**: a sibling account view. This file has no direct interaction with it.
 
 ## Notes
-- The doc comment says `POST /account/password/reset` is always guarded by `humanChallengeGate`. The human-check widgets therefore attach unconditionally, rather than only after a first refusal.
-- `antibotToken` is `undefined` until the visitor solves a check. It is still passed to `withAntibotToken` on every submit.
-- Field errors are shown only when `showErrors` is true.
-- `form.value.email!` uses a non-null assertion, since the form type has an optional `email`.
-- An ESLint disable on the `formElement` getter works around TypeScript-ESLint not resolving the `FormCard` instance type.
+- Invalid input is revealed, announced and focused by the toolkit before the submit handler runs.
+- A `@typescript-eslint` rule is disabled on the `formElement` getter because the template ref's SFC instance type can't be fully resolved.
+- Success and failure display differ: success uses a toast, while unmapped API errors appear inline next to the submit button.

@@ -1,38 +1,37 @@
 ---
 source: src/modules/notes/store.ts
-source_sha256: 9c4226046a42faa247d85384ce93d93d2a33d80cf12cc1a961e5dad9c5db7d0c
+source_sha256: a9dc6b6dacce15ea88282f89592224646ae39c7044acba0f303b9e5dc64b1dc4
 context_sha256: 0e3dd7f992dffd34ec441aedf90e210d2f80532bd9dc563527b6e89268771897
-generated_at: 2026-12-14T10:53:09.079684+00:00
+generated_at: 2026-12-29T06:05:57.323423+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notes/store.ts
 
 ## Purpose
-Pinia store for the notes domain. It holds note state and makes every call to the generated API client. The generic list/read/create/edit/delete behavior comes from the toolkit's `useStructureCrudApi`. Hand-written actions cover what doesn't fit: lifecycle transitions, cover upload, the public read, and a retry-safe create.
+The Pinia store for the notes domain. It holds the notes state and makes every call to the generated API client. The generic CRUD, search and pagination parts come from `useStructureCrudApi` (from `@guebbit/vue-toolkit`). Hand-written actions cover what that helper doesn't: lifecycle transitions, cover upload, the public read, and an idempotent create.
 
 ## Key elements
-- `useNoteStore` – the `defineStore('note', …)` setup store. It follows the same shape as the users store.
-- `NoteEvent` – type `'publish' | 'archive' | 'unarchive'`. Each event maps to its own server door (`POST /notes/{id}/<event>`).
-- `NoteFilters` – list search criteria (`text`, `status`, `sort`), excluding pagination. `sort` is a JSON:API-style CSV string, the form a URL holds.
-- `useStructureCrudApi` configuration:
-  - `search` calls `listNotes`, with `sort` run through `sortTokensOf(..., NoteSortItem)`.
-  - `get`, `create`, `update` and `remove` call the matching generated API functions. `update` is a PATCH, so omitted fields stay unchanged.
-  - The options are `resourceKey: 'note'` and the shared `queryClient`.
-- Exposed state and cache helpers: `notes`, `notesList`, `getNote`, `addNoteRecord`, `selectedNoteId`, `currentNote`, `filters`, `loading`, `pageCurrent`, `pageSize`, `pageTotal`, `pageItemList`.
-- Exposed generic actions: `fetchNote`, `watchNote`, `watchNotesSearch`, `updateNote`, `deleteNote`.
-- `createNote(data, options?)` – wraps the generic `createOne` with `sendKeyed` and an `Idempotency-Key` from `useIdempotencyKey`. The record still lands in the cache.
-- `transitionNote(id, event)` – calls the event's API function from `EVENT_DOORS`, then replaces the cached record with the response (which carries the new `actions`).
-- `setCover(id, imageUpload, options?)` – uploads the image via `replaceNoteCover` (a multipart route). The returned full note replaces the cached record.
-- `fetchPublished(id)` – reads a note through `getNoteById` for the public screen, without writing to the cache.
+- **`useNoteStore`**: the `defineStore('note', ...)` setup store. This is the main export.
+- **`NoteEvent`**: the type `'publish' | 'archive' | 'unarchive'`. Each event is its own server route (`POST /notes/{id}/<event>`), and the server reports which are open through `Note.actions`.
+- **`NoteFilters`**: search criteria (`text`, `status`, `sort`) without pagination. `sort` is a CSV of JSON:API sort tokens.
+- **Generated CRUD wiring**: `useStructureCrudApi` is configured with `search`, `get`, `create`, `update` and `remove` callbacks, plus `resourceKey: 'note'` and the shared `queryClient`. It supplies the state and actions the store re-exports:
+  - State and selectors: `notes`, `notesList`, `getNote`, `addNoteRecord`, `selectedNoteId`, `currentNote`, `filters`, `loading`, the page state, and `isPlaceholder`.
+  - Actions: `fetchNote`, `watchNote`, `watchNotesSearch`, `updateNote` and `deleteNote`.
+- **`createNote(data, options?)`**: wraps the generic `createOne` with `sendKeyed` and `useIdempotencyKey`. A lost connection or `IDEMPOTENCY_IN_FLIGHT` resends the same `Idempotency-Key`. Any answer, including a 5xx, mints a fresh key.
+- **`transitionNote(id, event)`**: calls the generated door for the event (`publishNote`, `archiveNote` or `unarchiveNote`). It replaces the cached record with the response, which carries the new `actions`.
+- **`setCover(id, imageUpload, options?)`**: uploads the image through `replaceNoteCover`, a multipart route. It replaces the cached record with the returned note.
+- **`fetchPublished(id)`**: reads a note through `getNoteById` for the public screen. It does not write to the cache.
 
 ## Relationships
-- `src/modules/notes/views/NoteCreate.vue` and `src/modules/notes/views/NoteEdit.vue` are graph neighbors of the store. `src/modules/notes/components/NoteStatusActions.vue` and `src/modules/notes/composables/use-note-transition.ts` are too, and are the natural users of `transitionNote` and `NoteEvent`.
-- `src/modules/notes/tests/store.spec.ts` covers the store directly. The other specs in `src/modules/notes/tests/` (`note-create-view.spec.ts`, `note-edit-view.spec.ts`, `note-published-view.spec.ts`, `note-status-actions.spec.ts`, `note-target-confirm-once.spec.ts`, `note-target-history.spec.ts`, `note-target-links.spec.ts`, `use-note-transition.spec.ts`) are view, component and composable specs related through the dependency graph.
-- `src/modules/notes/index.ts` and `src/modules/notes/provided.ts` are module-level neighbors in the same graph. This file doesn't show how they use the store.
+- Depends on `@api` (generated client), `@types`, and the infrastructure helpers `query-client`, `http/idempotency`, `utils/sort` (`sortTokensOf`) and `utils/already-done` (`orAlreadyGone`).
+- Used by the notes module's own files: `components/NoteStatusActions.vue`, `composables/use-note-transition.ts`, `views/NoteCreate.vue` and `views/NoteEdit.vue`. `transitionNote` and `NoteEvent` are the natural fit for the status actions and transition composable.
+- `index.ts` and `provided.ts` are graph neighbors. The store file shows no direct interaction with either.
+- Tested by `tests/store.spec.ts`. The other specs (create, edit, published views, status actions, transition, target confirm/history/links) cover the views and components that sit on top of it.
 
 ## Notes
-- **Idempotent create:** a lost connection or `IDEMPOTENCY_IN_FLIGHT` resends the same key, so a lost response never creates two drafts. Any answer, a 5xx included, mints a fresh key.
-- **`fetchPublished` is not cached:** a stranger's read and an owner's list are different answers, so it bypasses the signed-in record cache.
-- **Cache updates:** `transitionNote` and `setCover` are wrapped in `fetchAny` and write the server response back with `editNoteRecord`. The server's `Note.actions` says which events are currently open.
-- **External dependencies:** it imports the query client, idempotency helpers and sort helpers from `@/infrastructure/`, plus `@api` and `@types`.
+- `update` is a PATCH: omitted fields stay unchanged.
+- `remove` treats a 404 as "already gone" (for example a double-sent press) through `orAlreadyGone`. It does this only if the note can't still be read, because the API also answers 404 to a caller who may not delete the note.
+- `createNote` and `transitionNote` are the exported names for create and transitions. The raw `createOne` and `fetchAny` are not exported from the store.
+- `fetchPublished` is deliberately kept out of the signed-in record cache, because a stranger's read and an owner's list are different answers.
+- The file's header doc says the users store is the reference for this shape.

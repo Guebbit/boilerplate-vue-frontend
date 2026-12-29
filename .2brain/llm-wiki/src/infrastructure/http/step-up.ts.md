@@ -1,40 +1,44 @@
 ---
 source: src/infrastructure/http/step-up.ts
-source_sha256: 4677fd08f0737bdddc46c64f4e947ee76d25eb3b21dc330ea17f619ceb03df38
+source_sha256: 2494b526f6eea69db6402bb2c6920416cfc2bb3ac718c35c689fcca06e3a3f8b
 context_sha256: 3a489dd6e4e34f81a17895a62a6b34825a418b657a495c669cab5ae03dd6e9cc
-generated_at: 2026-12-14T09:58:51.690662+00:00
+generated_at: 2026-12-29T05:52:18.159732+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/step-up.ts
 
 ## Purpose
-Response error interceptor for the step-up flow. When a request fails with a 401 carrying the `REAUTH_REQUIRED` error code, it is parked, one re-authentication prompt (`ReauthDialog.vue`) is shown, and the request is replayed once a fresh session exists. Every other 401 is delegated unchanged to the session credential's `onUnauthorized`.
+Implements the HTTP client's step-up flow. When the API answers 401 with `REAUTH_REQUIRED`, the request is parked, a single re-authentication prompt is shown, and the request is replayed once a fresh session exists. Every other failure goes to the session credential's `onUnauthorized`, or is rejected as is. This interceptor has to run before any refresh logic. A refresh would "fix" the 401 and then hit the same challenge again. If the asker or their page is gone, nothing is prompted or replayed. The user gets one toast and the rejection is marked `pageLeft`.
 
 ## Key elements
-- **`onResponseRejectWithStepUp(error)`** (exported): the interceptor.
-  - It first reads the problem body with `readProblemBody`. This matters for `blob`/`text` requests, whose error bodies arrive unparsed.
-  - It extracts the first API error's `code` and `details` with `getFirstApiError`.
-  - If the response is a 401 with `REAUTH_REQUIRED`, the request has not already been stepped up (`_steppedUp`), and a request config exists, it opens the prompt and replays the request with `_steppedUp: true` via `instance.request`.
-  - Otherwise it returns `sessionCredential()?.onUnauthorized(error, body) ?? onResponseReject(error)`.
-- **`requestFreshSession`**: a `singleFlight`-wrapped call to `useReauthPromptStore().requestStepUp(demandedMethods)`. It gives one dialog for N parked requests.
-- **`demandedMethods`**: module-level variable holding the methods the challenge demands. It is set just before the prompt is requested, and only the call that actually starts the prompt reads it, so joining requests share the first challenge's demand.
-- **`methodsOf(details)`**: safely extracts string entries from `details.methods`. It returns an empty array when the challenge asks for recency alone.
+- **`onResponseRejectWithStepUp(error)`** (exported): the response-error interceptor.
+  - It reads the problem body with `readProblemBody`, because `blob` and `text` requests deliver refusals unparsed. It then takes the first API error's `code` and `details`.
+  - For a 401 with `ERROR_CODES.REAUTH_REQUIRED` on a request that has no `_steppedUp` flag, it checks whether the asker or page is gone. If so, it calls `refuseStep`.
+  - Otherwise it stores the demanded methods, awaits `requestFreshSession()`, checks again for a departed asker or page, and replays the request through `instance.request` with `_steppedUp: true`.
+  - A prompt closed without a fresh session ends in `refuseStep`.
+  - Any other case returns `sessionCredential()?.onUnauthorized(error, body)`, falling back to `onResponseReject(error)`.
+- **`requestFreshSession`**: a `singleFlight`-wrapped call to `useReauthPromptStore().requestStepUp(demandedMethods)`. Parked requests share one dialog.
+- **`demandedMethods`** (module-level `let`): the methods the challenge asks the answer to prove. It is set just before the prompt opens, and only the call that starts the prompt reads it. Requests that join an open prompt share the first challenge's demand.
+- **`methodsOf(details)`**: reads `details.methods` and keeps only the strings. It returns an empty array when there are none, meaning the challenge asks for recency alone.
+- **`refuseStep(error, config)`**: handles a step-up that ends without a fresh session.
+  - If the asker has left, or the page has not changed, it returns plain `onResponseReject(error)`.
+  - Otherwise (asker still here, on another page) it adds a deduplicated `api-errors.page-left` toast via `useNotificationsStore`. It then rethrows the normalized rejection with `pageLeft: true`.
 
 ## Relationships
-- `client.ts`: supplies `instance`, the axios instance used to replay the parked request.
-- `envelope.ts`: supplies `getFirstApiError` and `isObjectRecord` for reading the error code and `details`.
-- `interceptors.ts`: supplies `onResponseReject` (the normalized rejection) and `hasAskerLeft`. The latter is checked both before the prompt and after it resolves.
-- `problem.ts`: `readProblemBody` normalizes the response body.
-- `reauth-prompt.ts`: `useReauthPromptStore` drives the dialog.
-- `single-flight.ts`: `singleFlight` collapses concurrent prompt requests.
-- `types.ts`: provides `AxiosRequestConfigWithRetry` (with the `_steppedUp` flag) and the error body/data types.
-- `install.ts` is a graph neighbor, but this file does not reference it. The wiring is presumably done there, though that is not visible here.
+- **`client.ts`**: supplies `instance`, used to replay the request.
+- **`envelope.ts`**: supplies `getFirstApiError` and `isObjectRecord` for reading the error body.
+- **`interceptors.ts`**: supplies `hasAskerLeft`, `hasPageChanged` and `onResponseReject`, the normalized rejection.
+- **`problem.ts`**: supplies `readProblemBody`.
+- **`reauth-prompt.ts`**: supplies `useReauthPromptStore`, which opens the prompt.
+- **`single-flight.ts`**: supplies `singleFlight`, which deduplicates the prompt.
+- **`types.ts`**: supplies the `AxiosRequestConfigWithRetry`, `AxiosResponseErrorBody` and `AxiosResponseErrorData` types.
+- **`install.ts`**: no import is visible here. As a graph neighbor it presumably registers this interceptor, but that is not shown in this file.
+- It also imports `sessionCredential` from `@/infrastructure/session.ts`, `ERROR_CODES` from `@api/error-codes`, `translate` from `@/i18n`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
 
 ## Notes
-- **Ordering matters.** The credential's `onUnauthorized` would "fix" a `REAUTH_REQUIRED` 401 by refreshing the session, and the refresh would succeed. The replay would then get `REAUTH_REQUIRED` again with nothing left to do. This interceptor must therefore inspect the error code before that branch runs.
-- **No loops.** `_steppedUp` on the replay prevents a second step-up for the same request, so a replayed request that fails again falls through to the normal handling.
-- **Asker left.** If `hasAskerLeft` is true before or after the prompt, the request is not replayed and the original error is rejected. This prevents a different user from proving a password for someone else's request.
-- **Prompt closed without a fresh session.** The prompt's rejection is converted into `onResponseReject(error)`, i.e. the request's own 401.
-- **No credential registered.** Non-step-up errors are returned via `onResponseReject` as they are.
-- **Replay failures.** A replay that fails for another reason rejects with its own error.
+- `_steppedUp` is set on the replayed config, so a second `REAUTH_REQUIRED` on the replay is not stepped up again. It falls through to the credential's `onUnauthorized` or the normal rejection.
+- The asker/page check runs twice: before parking and after the prompt resolves. This prevents one user proving a password for another's request.
+- `refuseStep` never resolves (`Promise<never>`), so only a fresh session reaches the replay `.then`.
+- The `pageLeft` rejection spreads the error envelope and adds a flag. The eslint `only-throw-error` rule is disabled there on purpose, because the API's error envelope is this client's rejection contract.
+- The code comments say the `pageLeft` mark keeps the call site's error helpers quiet.

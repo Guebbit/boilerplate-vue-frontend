@@ -1,28 +1,31 @@
 ---
 source: src/i18n/language-label.ts
-source_sha256: 152db50df8a858da1eeae2989c7a715ee2cda08ad079265c76c0dfe484b2bc6c
+source_sha256: c3fd1534a5aba701811089869af9bdd3168c2a6043faf1026aea24cddb0b7f84
 context_sha256: a8bb1b68b394edbeff9cfbac118b8d71f006f07f280b3e5072806ec4c091410e
-generated_at: 2026-12-14T09:54:48.823605+00:00
+generated_at: 2026-12-29T05:50:46.651279+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/i18n/language-label.ts
 
 ## Purpose
-Provides a plain function that produces the display name for a language in a picker option. It is factored out so the label logic is a standalone function rather than a component that has to be mounted.
+Produces the display name for a language in a picker (e.g. a language switcher). It was factored out of `AppLanguageSwitcher.vue` so the labelling logic is a plain function rather than something that requires mounting a component.
 
 ## Key elements
-- **`Translator`** (interface): a minimal `{ t, te }` shape (translate and "has key") matching the two vue-i18n primitives needed. A caller passes its own `useI18n()` result straight through, so this file never imports vue-i18n.
-- **`languageLabel(code, viewingLocale, translator)`**: returns the label for a locale code. It tries these sources in order:
-  1. The app's own translation `generic.<code>`, if `translator.te` says it exists (e.g. "italiano" while reading English).
-  2. `localeNativeNames[code]`, the language's name for itself (e.g. "Español"). This covers languages the API added at runtime that this build has no translation for.
-  3. `Intl.DisplayNames([viewingLocale], { type: 'language' }).of(code)`, which is best-effort and rendered in the current viewing language.
-  4. The bare `code`, if the previous steps give nothing.
+- **`Translator`** (interface): the minimal `{ t, te }` shape from vue-i18n. A caller passes its own `useI18n()` result, so this file never imports vue-i18n.
+- **`languageLabel(code, viewingLocale, translator)`**: returns the label for one locale code. It tries these sources in order:
+  1. The app's own translation `generic.<code>`, used if `te` says the key exists (e.g. "italiano" while reading English).
+  2. `localeNativeNames[code]`, the language's name for itself (e.g. "Español").
+  3. `Intl.DisplayNames` in `viewingLocale`, which is best-effort.
+  4. The bare `code`, if `Intl.DisplayNames` throws or returns nothing.
+- **`languageOptionsFor(viewingLocale, translator)`**: maps `supportedLanguages` to `{ value: code, title: label }` items for a select control.
 
 ## Relationships
-- Imports `localeNativeNames` from `src/i18n/index.ts` (the manifest of native language names) as the second-tier fallback.
+- Imports `localeNativeNames` and `supportedLanguages` from `src/i18n/index.ts`.
+  - `supportedLanguages` holds the languages the API's `GET /locales` reported at boot. A language a deployment adds therefore appears in the options automatically.
+  - `localeNativeNames` is the manifest's native-name fallback.
+- The module doc names `AppLanguageSwitcher.vue` as the original home of this logic. That component is not among the listed graph neighbors, so how it calls this file is not shown here.
 
 ## Notes
-- The raw dictionary key (e.g. `generic.xx`) is never returned.
-- `Intl.DisplayNames` is wrapped in `try/catch` because it throws on a malformed BCP-47 tag or an unsupported engine, and no non-throwing pre-check exists. The `catch` returns the bare code. An ESLint `no-restricted-syntax` rule is disabled on that `try` for this reason.
-- `viewingLocale` only affects the `Intl.DisplayNames` step. The `t`-based step uses whatever locale the caller's translator is already set to.
+- The raw dictionary key is never returned as a label. This matters for languages the API added at runtime that have no `generic.<code>` entry.
+- The `try/catch` around `Intl.DisplayNames` is deliberate. A malformed BCP-47 tag or an unsupported engine makes it throw, and there is no non-throwing pre-check. The `no-restricted-syntax` ESLint rule is disabled on that line for this reason.

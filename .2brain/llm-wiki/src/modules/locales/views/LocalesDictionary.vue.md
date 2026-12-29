@@ -1,57 +1,45 @@
 ---
 source: src/modules/locales/views/LocalesDictionary.vue
-source_sha256: dad26e6d2bb43c706c03723e46fa3c9dac161a9fb1df1415e8b68ff14873973f
-context_sha256: bf9c57a1912f64cc4fc4ce03fff9e5f7a2f871e5283b7b6a79f98a6f2340f879
-generated_at: 2026-12-14T10:50:53.666848+00:00
+source_sha256: fb4619a35d9e5a684bb013a29f0bda423891099a0ad07b6349e3064e899c6aa1
+context_sha256: 0a3134520d8b404ae80dd45c5aed52e719f4c5035bf52ee26c892a6ec733040a
+generated_at: 2026-12-29T06:05:05.498750+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/views/LocalesDictionary.vue
 
 ## Purpose
-Route view (component name `LocalesDictionaryPage`) that renders the dictionary board. Every translation key runs down the side, every language across the top, with one editable cell per pair. It owns only filtering, client-side paging and the "add key" flow. The three-source read model and per-cell writes are delegated to composables.
+Route view for the locales "dictionary board". It is a grid with one row per translation key and one column per language, and each cell is an editable field. The page owns filtering, client-side paging and the "add key" flow. The read model and per-cell writes live in two composables. The component is named `LocalesDictionaryPage` through a separate `<script>` block, because `<script setup>` cannot declare a name.
 
 ## Key elements
-- **Component name block**: a plain `<script>` block exporting `name: 'LocalesDictionaryPage'`, because `<script setup>` cannot declare a name.
-- **`app` ref**: whose dictionary is shown. It defaults to `localesStore.ownApp` and is passed into the aggregation and editor composables.
-- **`useDictionaryAggregation(app)`**: supplies `loading`, `appKind`, `hasBaseline`, `languages`, `appOptions`, `allKeys`, `missingByTag`, `entryAt`, `baselineAt`, `isMissing`, `cellState`, `loadFailed`, `loadBoard`, `loadLanguage`, `putEntry`, `dropEntry`, `afterWrite`, `addPendingKey` and `resetPendingKeys`.
-- **`useDictionaryCellEditor(...)`**: supplies `drafts`, `savedCells`, `cellErrors`, `boardElement`, `cellId`, the cell blur/clear/enter/input handlers, `handleBoardFocusin`, `cellLabel`, `hasUnsaved` and `commitFocused`.
-- **`useLeaveGuard(hasUnsaved, () => session.isAuth, commitFocused)`**: on a link or Back, it saves the focused cell and asks only about text that is not being saved. Tab close asks about all unsaved text. A forced sign-out never prompts.
-- **Filter state**:
+- **`useDictionaryAggregation(app)`** supplies the board data: `allKeys`, `languages`, `appOptions`, `entryAt`, `baselineAt`, `isMissing`, `cellState`, `missingByTag`, `loading` and `loadFailed`. It also supplies the loaders (`loadBoard`, `loadLanguage`), the writers (`putEntry`, `dropEntry`, `afterWrite`) and the pending-key helpers (`addPendingKey`, `resetPendingKeys`).
+- **`useDictionaryCellEditor({ app, entryAt, afterWrite, putEntry, dropEntry })`** supplies per-cell editing. It exposes `drafts`, `savedCells`, `cellErrors`, `cellId`, the blur, clear, enter and input handlers, `handleBoardFocusin`, `hasUnsaved` and `commitFocused`.
+- **`app`** is a ref that starts as `localesStore.ownApp`. It selects whose dictionary is shown.
+- **Cell states** are `entry` (a stored override), `baseline` (bundled or deployed text, shown as a placeholder) and `missing`. `CELL_STATE_PROPS`, `CELL_STATE_ICONS` and `CELL_NAME_KEYS` map each state to field props, an icon and an accessible-name key. The icons are `FileText` and `CircleAlert`, so state is not shown by colour alone. `cellFieldProps` makes only entry cells clearable.
+- **Filtering:**
   - `filterText` is the raw input.
-  - `appliedFilter` is what the board is drawn from.
-  - `incompleteOnly` toggles keys that at least one language is missing.
-  - `filteredKeys` matches the needle against the key and against each language's entry value or baseline text.
-- **Debounce**:
-  - `applyFilterSoon` is a lodash `debounce(applyFilter, 250)`, fired by a watch on `filterText`.
-  - `handleSearch` cancels the pending call and applies immediately.
-  - `applyFilter` also resets to page 1.
-  - The debounce is cancelled in `onBeforeUnmount`.
-- **Paging**: `PAGE_SIZE = 25`, `pageCurrent`, `pageTotal` (minimum 1) and `pageRows` (rows are `{ key }` only; cells read through the lookup functions).
-- **`tableHeaders`**: a pinned key column fixed at `KEY_COLUMN_WIDTH = '12rem'`, plus one synthetic column per language titled `nativeName (tag)`.
-- **Cell styling**:
-  - `CELL_STATE_PROPS`, `CELL_STATE_ICONS` and `cellFieldProps(tag, key)` map each cell state to Vuetify props and an icon.
-  - A baseline cell is filled with a `FileText` icon.
-  - A missing cell has an error base colour with a `CircleAlert` icon.
-  - Only entry cells are clearable.
-  - `BASELINE_PLACEHOLDER_CLASS` raises the placeholder contrast.
-- **Add key and create language**:
-  - `newKey` holds the add-key draft, and `languageFormOpen` and `languageDialog` control the dialog.
-  - `useBlockingError()` supplies `createLanguageError`, `reportCreateLanguageError` and `clearCreateLanguageError` for the dialog's error slot.
-  - A watch clears the error each time the dialog opens.
+  - `appliedFilter` is the value the board is drawn from.
+  - `applyFilter` copies one to the other and resets to page 1.
+  - `applyFilterSoon` is a lodash `debounce` of `applyFilter`, with `FILTER_DEBOUNCE_MS = 250`.
+  - `incompleteOnly` limits rows to keys at least one language is missing.
+  - `filteredKeys` matches the key or any language's value, using the entry value first and the baseline as a fallback.
+- **Paging:** `PAGE_SIZE = 25`, `pageCurrent`, `pageTotal` (at least 1) and `pageRows`. Each row object is `{ key }` only.
+- **`tableHeaders`** is a pinned key column (`KEY_COLUMN_WIDTH = '12rem'`) plus one `synthetic` column per language, titled `nativeName (tag)`.
+- **Add key and language dialog:** `newKey` holds the add-key draft. `languageFormOpen` and `languageDialog` drive `LanguageFormDialog`. `useBlockingError` provides the `createLanguageError`, `reportCreateLanguageError` and `clearCreateLanguageError` helpers, and a watcher clears any stale error when the dialog opens.
+- **`useLeaveGuard(hasUnsaved, () => session.isAuth, commitFocused)`** guards navigation. A link or Back saves the focused cell before leaving, and a forced sign-out never prompts.
 
 ## Relationships
-- **`src/modules/locales/composables/use-dictionary-aggregation.ts`**: provides the entries, API baseline, bundled baseline and pending-key read model. The view reads all row and cell state through it.
-- **`src/modules/locales/composables/use-dictionary-cell-editor.ts`**: handles per-cell draft, save and clear. It receives `app`, `entryAt`, `baselineAt`, `afterWrite`, `putEntry` and `dropEntry` from the aggregation.
-- **`src/modules/locales/store.ts`**: `useLocalesStore` supplies `ownApp`. The view's own comment says both its actions and its `storeToRefs` slice are read.
-- **`src/modules/locales/components/LanguageFormDialog.vue`**: the create-language dialog. The view holds a ref to it to call `applyServerErrors` when a save names a field.
-- **`src/infrastructure/utils/logger.ts`**: no use is visible in the provided portion of the file.
-- **`src/modules/locales/tests/locales-dictionary-view.spec.ts`**: the view's spec.
-- **Shared UI and infrastructure**: `DataTable`, `ListPagination`, `ListEmptyState`, `InlineErrorAlert`, `useSessionStore`, `useLeaveGuard`, `useBlockingError`, `useNotificationsStore` (toasts), `routerLinkI18n` and `vue-i18n`.
+- `src/modules/locales/store.ts` (`useLocalesStore`) supplies `ownApp` as the initial `app` and the store actions and state the page uses.
+- `src/modules/locales/composables/use-dictionary-aggregation.ts` and `src/modules/locales/composables/use-dictionary-cell-editor.ts` hold the read model and the cell writes. This file wires them together and only adds filtering, paging and the add-key flow.
+- `src/modules/locales/components/LanguageFormDialog.vue` is the create-language dialog. The view calls its `applyServerErrors` and shows save failures through the dialog's `error` slot.
+- `src/infrastructure/utils/logger.ts` is a graph neighbour, but the visible part of the file doesn't show how it is used.
+- `src/modules/locales/tests/locales-dictionary-view.spec.ts` and `src/modules/locales/tests/dialog-save-lock.spec.ts` test this view and its dialog save behaviour.
+- Shared UI and infrastructure imports: `DataTable`, `ListPagination`, `ListEmptyState`, `InlineErrorAlert`, `useNotificationsStore` (toasts), `useSessionStore`, `useLeaveGuard`, `useBlockingError` and `routerLinkI18n`.
 
 ## Notes
-- The board lists every key, not just edited ones. Rows are the union of the bundled and deployed baselines plus stored entries. Nothing here ever writes a baseline.
-- A cell is an entry (a stored override), a baseline (an unoverridden placeholder) or missing.
-- A language this build does not bundle has no baseline in this frontend's app, so every key shows as missing until translated.
-- Paging is client-side by design, reusing the per-language export read rather than a matrix endpoint that the contract does not have.
-- The debounce exists because redrawing the board is expensive: it walks every key across every language and renders a field per cell.
+- The rows are the union of the bundled baseline, the deployed baseline (backend app) and stored entries. For other apps, only stored entries are visible. A language this build doesn't bundle has no baseline, so every key shows as missing until translated.
+- Nothing on this page writes a baseline. Writes only create, edit or remove entries.
+- Paging and filtering run client-side. The page reuses the per-language export read rather than a matrix endpoint.
+- The filter is debounced and the Search button applies it immediately, because redrawing the board is expensive.
+- The baseline placeholder uses a CSS override of `--v-disabled-opacity`, so the baseline text meets contrast requirements.
+- `cellNameId` URI-encodes the cell id, because `aria-labelledby` splits on spaces.

@@ -1,49 +1,45 @@
 ---
 source: src/modules/account/views/Profile.vue
-source_sha256: eb28357835dafefa14fd953aed86243ea5e45ec6c4470555c35ed55f72a70091
+source_sha256: c6217965d02e5c8f2852d7e6a835df73eed043ad0e666c8098ac44ee18aeffec
 context_sha256: 5723b05ba449b500aa964516a36aadbaa028d028767aebf586da693d1a96cff3
-generated_at: 2026-12-14T10:35:13.330305+00:00
+generated_at: 2026-12-29T06:01:19.442323+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/Profile.vue
 
 ## Purpose
-The signed-in visitor's profile page (component name `ProfilePage`). It hosts the record-edit form (username, locale, phone, website, analytics consent) and composes the avatar, password, 2FA, connected accounts, sessions, export, about, permissions and delete-account panels as siblings. Each panel owns its own store slice. It also renders panels that other modules contribute through the `profile-sections` slot.
+The signed-in visitor's profile page (component name `ProfilePage`). It hosts the edit form for the user-owned fields of the account record (username, locale, phone, website, analytics consent). Beside the form it composes the avatar, password, 2FA, connected-accounts, sessions, export, about, permissions and delete-account panels. It also renders any panels other modules contribute to the `profile-sections` slot, such as the address book.
 
 ## Key elements
-- **Two script blocks**: a plain `<script>` that only sets `name: 'ProfilePage'` (for devtools and `<KeepAlive>`), and a `<script setup lang="ts">` with the logic.
-- **`fetchProfile` on `onMounted`**: the page loads its own record. The session restore only fills the shell's viewer projection. Without this call, a hard reload of `/profile` mounted an empty form. The read always asks the server, so it also obtains the ETag the first save sends back.
-- **`ProfileForm`**: local interface for the edited record. Every field is optional and nullable.
-- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): provides `form`, `formErrors`, `isDirty`, `validate`, `revealErrors`, `setInitialData`, `resetForm` and `applyServerErrors`. It is built on `usersSchema`, bound to `formElement`, revalidates when `locale` changes, and toasts `generic.fix-errors` on invalid input.
-- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before unsaved edits are lost. A forced sign-out is not treated as a choice to leave.
-- **Hydration `watch` on `profile`**: sets the baseline (`setInitialData` + `resetForm`) only while the form is not dirty, so server state never overwrites typing.
-- **`languageOptions`**: built from `supportedLanguages`, with titles from `generic.<code>`.
-- **`applyLanguagePreference(saved)`**: calls `router.replace` with the saved locale as the `:locale` param. It does so only if the locale changed and is supported. It never rejects.
-- **`useBlockingError`**: holds the save's own blocked state (`saveError`, `saveErrorType`, `reportSaveError`, `warnSave`, `clearSaveError`), shown in place instead of as a toast.
-- **`useStaleRecord`**: handles a 412 on save. `reloadLatest` calls `fetchProfile(true)` and re-baselines the form.
-- **`submitForm`**:
-  - Validates. If invalid, it calls `revealErrors`.
-  - Returns early if the form is unchanged or a save is in flight.
-  - Builds the body with `toRequestBody('UpdateAccountBody', …, profile.value)`, then calls `updateProfile`.
-  - On success it re-baselines, toasts `profile-page.success-update`, then applies the language preference.
-  - On error it tries the stale handler first, then `applyServerErrors`, with `reportSaveError` for unmapped errors.
-- **Pending-email handling**: `requestEmailChange`, `cancelPendingEmailChange`, `resendPendingEmail`, `changingPendingEmail`, `emailVerifyResendRetryAfter` and `useCountdown` are imported or destructured. The file shown here cuts off before their use, so their exact behavior isn't covered on this page.
+- **Two script blocks**: a plain `<script>` block sets `name: 'ProfilePage'`, and `<script setup>` holds the logic.
+- **`onMounted(fetchProfile)`**: the page loads its own record. After a hard reload only the shell's viewer projection exists. A fresh `GET /account` also supplies the ETag the first save sends back.
+- **`ProfileForm`**: the interface for the editable fields (`username`, `locale`, `phone`, `website`, `analyticsConsent`).
+- **`profileSchema`**: `usersSchema.pick({ username, phone, website })`.
+- **`useStructureFormValidation`**: provides `form`, `formErrors`, `showErrors`, `isDirty`, `resetForm`, `handleSubmit` and `applyServerErrors`. It revalidates on locale change and toasts `generic.fix-errors` when the form is invalid.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before unsaved values are lost on navigation. A forced sign-out does not trigger it.
+- **`holdWhileSubmitting`**: hydrates the form from `profile`, and re-hydrates when the record changes, but never over unsaved edits. It returns `conflict`, `saved` and `refused`. Its third callback handles a save that was thought lost but was actually taken: it clears the stale and error state, toasts `profile-page.success-update`, and applies the language preference.
+- **`consent.$onAction`**: when the analytics banner grants or denies consent and the form is dirty, the form's `analyticsConsent` follows it.
+- **`watch(locale)`**: when the header switcher changes the language, a dirty form adopts it. It does not do so while submitting or for draft languages (`isDraftLanguage`).
+- **`languageOptions`**: a computed list from `languageOptionsFor`, labelled in the current locale.
+- **`applyLanguagePreference(saved)`**: calls `router.replace` with the new `:locale` param and the existing query. It does this only when the saved language is supported and differs from the current one. It never rejects.
+- **`useBlockingError`**: `saveError`, `saveErrorType`, `reportSaveError`, `warnSave` and `clearSaveError`. A failed save shows in place next to the button instead of as a toast.
+- **`useStaleRecord`**: `isStale`, `handleStaleSave`, `reloadLatest` and `clearStale`. It handles a 412 or a record that changed under unsaved edits. "Reload latest" calls `fetchProfile(true)` and then `resetForm()`.
+- **`submitForm`**: does nothing while `conflict` is set. Otherwise it runs `handleSubmit`, returns early if the form is not dirty or a save is already in flight, and clears the previous save error and stale state. The rest of its body is not visible here.
+- **Other imports**: `useCountdown` and `emailVerifyResendRetryAfter` (resend-verification cooldown), `requestEmailChange`, `cancelPendingEmailChange` and `resendPendingEmail` (pending email-change flow), `toRequestBody`, `absentIs`, `isAnswered` and `InlineErrorAlert`.
 
 ## Relationships
-- **`src/modules/account/stores/profile.ts`** (`useAccountProfileStore`): source of `profile`, `savingProfile` and `changingPendingEmail`, and of the actions `updateProfile`, `fetchProfile`, `requestEmailChange`, `cancelPendingEmailChange` and `resendPendingEmail`.
-- **`src/modules/account/components/Profile*.vue`** (Avatar, PasswordChange, TwoFactor, ConnectedAccounts, DeleteAccount, Sessions, ExportData, About, Permissions): imported as the page's panels.
-- **`src/modules/account/email-verification.ts`**: supplies `emailVerifyResendRetryAfter`.
-- **`src/modules/account/composables/use-countdown.ts`**: supplies `useCountdown`.
-- **`src/infrastructure/utils/logger.ts`**: a graph neighbor, but not visibly used in the portion of the file shown.
-- **`src/modules/account/tests/profile-page.spec.ts`, `src/modules/account/tests/profile-stale-record.spec.ts`**: tests for the page and its stale-record (412) handling.
-- Other imports not in the neighbor list: `useSessionStore`, `usersSchema`, `useSlot`, `useBlockingError`, `useStaleRecord`, `toRequestBody`, `useLeaveGuard` and `InlineErrorAlert`.
+- **`stores/profile.ts`**: `useAccountProfileStore` supplies `profile`, `savingProfile` and `changingPendingEmail`. It also supplies the actions `fetchProfile`, `updateProfile`, `requestEmailChange`, `cancelPendingEmailChange` and `resendPendingEmail`.
+- **`components/Profile*.vue`** (Avatar, PasswordChange, TwoFactor, ConnectedAccounts, DeleteAccount, Sessions, ExportData, About, Permissions): imported and composed as sibling panels. Per the file's own comments, each owns its own store slice.
+- **`email-verification.ts`**: provides `emailVerifyResendRetryAfter`.
+- **`composables/use-countdown.ts`**: provides `useCountdown`.
+- **`infrastructure/utils/logger.ts`**: listed as a neighbor, but no use of it is visible in the portion shown.
+- **`tests/profile-page.spec.ts`, `tests/profile-stale-record.spec.ts`**: tests of the page and of its stale-record handling.
+- **Shared infrastructure**: the session store, analytics-consent store, leave guard, locale overrides and slot registry (`useSlot`).
 
 ## Notes
-- **Panel order**: it is deliberate. `ProfileDeleteAccount` is last so the most destructive control is not on the way to the password form or sessions list.
-- **No `imageUrl` in the save body**: only `ProfileAvatar.vue` writes it. Sending it back would overwrite a fresh avatar and orphan the uploaded file.
-- **No `email` in the save body**: email has its own form and step-up flow.
-- **Body shape**: an untouched `analyticsConsent` is omitted, and an emptied phone or website is sent as `null`.
-- **Routing only**: `applyLanguagePreference` does not switch the i18n runtime. The locale guard decides by comparing the route param to the active language, so switching directly would hide the change from it. The same pattern is documented in `AppLanguageSwitcher.vue`.
-- **Session check**: `submitForm` captures `session.viewer?.id` before saving. It skips the success and error handling if a different person is signed in when the request settles.
-- **Analytics consent**: this field lets a visitor withdraw consent after signup (GDPR Art. 7(3)).
+- **Panel order**: it is deliberate. `ProfileDeleteAccount` comes last so the most destructive control is not reached on the way to other forms.
+- **`imageUrl` is never sent**: the form omits it because `ProfileAvatar.vue` is the only writer. Sending the loaded value back would overwrite a fresh avatar and orphan the uploaded file.
+- **Language change is routing only**: the locale guard loads and activates the language from the `:locale` param. Switching the i18n runtime first would make the change invisible to that guard. The same pattern is documented in `AppLanguageSwitcher.vue`.
+- **`submitForm` is a closure**: it captures `session.viewer?.id` before saving, so the promise tail acts only for the person who started the save.
+- **Fields outside this form**: role and account state belong to the admin endpoints, and the password has its own flow. The address is not part of this form's schema.

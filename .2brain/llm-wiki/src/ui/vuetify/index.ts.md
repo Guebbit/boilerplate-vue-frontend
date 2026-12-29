@@ -1,45 +1,46 @@
 ---
 source: src/ui/vuetify/index.ts
-source_sha256: 3e98e2ff17a324ec28512e6c9facc9ecc889e664bd11d5475fb41547b64500f9
+source_sha256: 192ccf5439036bc3721aad1c5fc1b0daf505fc7bc05d98397dafa34ae93160e6
 context_sha256: 73c727d37b70060d8db139b5237aaf30aff49781a28f15b230bdf19c948f89cc
-generated_at: 2026-12-14T11:34:42.571521+00:00
+generated_at: 2026-12-29T06:15:32.662796+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/index.ts
 
 ## Purpose
-Creates and exports the app's single Vuetify instance, wiring together the theme, icon set, locale and app-wide component `defaults`. Vuetify owns colour, typography and component defaults. Tailwind owns spacing, type size, z-index and layout, and aliases the Vuetify colours (see `src/styles/main.css`). Downstream projects restyle the app by editing `src/ui/vuetify/theme.ts` and the `defaults` block here.
+Creates and default-exports the app's single Vuetify instance, wiring together the theme, icon set, breakpoints, locale and app-wide component `defaults`. It is the place where Vuetify's share of the design tokens (colour, typography, component personality) lives; Tailwind owns spacing, type size, z-index and layout and aliases the Vuetify colours. Downstream projects restyle the app by editing `./theme.ts` and the `defaults` block here.
 
 ## Key elements
-- **Default export** – the result of `createVuetify({...})`, installed by `src/main.ts`.
-- **`display`** – breakpoint config imported from `src/ui/vuetify/breakpoints.ts`.
+- **Default export** – `createVuetify({...})`, installed by `src/main.ts`.
+- **`display`** – breakpoint config imported from `./breakpoints.ts`. Its thresholds mirror Tailwind's, and `mobile` starts below `sm`.
 - **`theme`**
-  - `defaultTheme` is `readThemePreference()` (from `src/infrastructure/theme-preference.ts`) or `'system'` if there is no saved preference. A visitor who toggled the theme before gets that choice back, and everyone else follows the OS preference.
-  - `themes` is `{ light, dark }`.
-  - `variations` generates `primary-darken-1` and similar shades, used by gradients and hover states.
-- **`icons`** – default set `lucide`, using `lucideAliases` and `lucideIconSet` from `src/ui/vuetify/icons.ts`.
-- **`locale`** – `en` with `en` as fallback. Messages are Vuetify's `en` and `it` bundles, which cover strings such as data-table, pagination and aria-labels.
-- **`defaults`** – the app-wide "personality":
-  - `VBtn` is rounded `lg`, flat, with `text-none`.
-  - `VCard` is rounded `xl`.
-  - `VTextField`, `VTextarea`, `VSelect`, `VAutocomplete`, `VCombobox` and `VFileInput` are outlined, comfortable density and `primary` colour.
-  - `VCheckbox` uses the `primary` colour.
-  - `VSwitch` is `primary` and inset.
-  - `VAlert` is rounded `lg` and tonal.
-  - `VChip` is a rounded pill.
-  - `VPagination` is circular with `primary` as the active colour.
-  - `VDataTable` has `hover` on.
-  - `VTooltip` is placed at the top.
+  - `defaultTheme` is `readThemePreference() ?? 'system'`. A visitor who has toggled the theme before gets that choice back. Everyone else follows the OS preference.
+  - `themes: { light, dark }` and `variations` come from `./theme.ts`. `variations` generates variants such as `primary-darken-1` for gradients and hover states.
+- **`icons`** – `lucide` is the default set. `aliases` and `sets` come from `./icons.ts` (`lucideAliases`, `lucideIconSet`).
+- **`locale`** – `en` with `en` fallback. Messages for `en` and `it` come from `vuetify/locale`. These are Vuetify's own strings (data-table, pagination, aria-labels).
+- **`defaults`** – the app-wide component personality:
+  - `VBtn`: `rounded: 'lg'`, `text-none` class, flat variant.
+  - `VCard`: `rounded: 'xl'`.
+  - `VDialog`: `contentProps.class = 'dialog-content'`.
+  - Text-like inputs (`VTextField`, `VTextarea`, `VSelect`, `VAutocomplete`, `VCombobox`, `VFileInput`): outlined, comfortable density, `primary` colour.
+  - `VCheckbox` and `VSwitch` (also `inset`): `primary` colour.
+  - `VAlert`: `rounded: 'lg'`, tonal variant.
+  - `VChip`: `rounded: 'pill'`.
+  - `VPagination`: `rounded: 'circle'`, `primary` active colour.
+  - `VDataTable`: `hover: true`.
+  - `VTooltip`: `location: 'top'`.
 
 ## Relationships
-- `src/ui/vuetify/breakpoints.ts` supplies `display`. Its thresholds mirror Tailwind's, and `mobile` starts below `sm`.
-- `src/ui/vuetify/icons.ts` supplies the Lucide aliases and icon set.
-- `src/ui/vuetify/theme.ts` supplies the `light` and `dark` theme definitions and the `variations` config. The colours are data there, and the personality lives here.
-- `tests/cross-cutting/css-guidelines.spec.ts` is a neighbor in the dependency graph. The file itself shows no direct interaction with it.
-- `LayoutDefault` watches the app locale to keep Vuetify's locale in sync with vue-i18n. That is documented in a comment, and the sync code is not in this file.
+- `./breakpoints.ts` supplies `display`.
+- `./icons.ts` supplies the Lucide icon aliases and set.
+- `./theme.ts` supplies the `light` and `dark` themes and the colour `variations`.
+- `@/infrastructure/theme-preference.ts` supplies `readThemePreference` for the initial theme.
+- `tests/cross-cutting/css-guidelines.spec.ts` is a graph neighbour. The file content does not show how it uses this module.
+- `src/styles/main.css` styles the `dialog-content` class, and Tailwind aliases the Vuetify colours there.
+- `LayoutDefault` keeps Vuetify's locale in sync with the vue-i18n app locale.
 
 ## Notes
-- The side-effect import `vuetify/styles` loads Vuetify's global stylesheet.
-- `readThemePreference()` (from `src/infrastructure/theme-preference.ts`) runs at import time, so the initial theme is fixed when the module first loads.
-- The token-ownership rationale is documented in `docs/understand/design-system.md`.
+- The `dialog-content` class is padded by `main.css` below `sm`, so a toast never covers a dialog's buttons.
+- Only `en` and `it` Vuetify messages are registered.
+- The ownership split between Vuetify and Tailwind is documented in `docs/understand/design-system.md`.

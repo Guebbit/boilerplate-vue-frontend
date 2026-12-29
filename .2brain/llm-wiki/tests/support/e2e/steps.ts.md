@@ -1,52 +1,42 @@
 ---
 source: tests/support/e2e/steps.ts
-source_sha256: 0641346c821462c33498ac927889f995cad8ee3e5bf183550231b7c500e4c01d
-context_sha256: 12ac41032147d97c561cae04c2a5e624f007f0d45c6a94f9760e418162c09935
-generated_at: 2026-12-14T12:00:14.184286+00:00
+source_sha256: 7afd2bd5f03e575a40b42e4b7664f3ad46054e6bb1ff6fe18b77df332a5a5db1
+context_sha256: 7cc48d00a343c368f58a97fe087f387534c6f002928c67a9e704657a7c626a8b
+generated_at: 2026-12-29T06:18:11.234278+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/steps.ts
 
 ## Purpose
-A shared library of Cypress step helpers that several end-to-end journeys use identically: signing up, signing in, reading audit rows, solving the human check, and similar. They are plain functions over `cy`, not custom commands, so a journey's code shows what it is driving. A story's own steps stay in its spec. Only steps that two or more stories perform the same way live here.
+Shared Cypress step helpers for end-to-end journeys: signing up, signing in, polling for eventual consequences, reading audit rows, and similar actions. They are plain functions over `cy`, not custom commands, so a journey spells out what it drives. A step lives here only if two or more stories perform it identically. Each story's own steps stay in its spec.
 
 ## Key elements
-- **Account flows**
-  - `signUp(email, password)` visits `/en/signup`, calls `fillSignupForm`, and expects `#home-page`. The user is left signed in and unverified.
-  - `fillSignupForm` fills the signup form already on screen. It ticks the required terms checkbox, not the optional analytics one.
-  - `signInWith(email, password)` visits `/en/login` and calls `submitLoginForm`. Use it for accounts a journey created itself. `cy.loginAs` covers seeded accounts.
-  - `submitLoginForm` fills and submits the login form already on screen, then waits for the URL to leave `/login`.
-  - `refuseALogin()` posts a wrong password for the demo `user` account directly to `/account/login`. This creates an audit incident for the operator trail to show.
-- **Polling**
-  - `eventually(read, isDone, attemptsLeft = 20)` re-reads every 500 ms until `isDone` passes. It yields the last read either way, so the caller's own assertion reports the final state.
-  - `carriesAnotherLink(known)` is a predicate over `MailedEmail`. It is true when the mail has a `linkUrl: ` line different from `known`.
-- **Staff lists**
-  - `listedIds()` yields the row ids parsed from the `[data-test=row-view]` hrefs.
-  - `submitSearch()` and `resetSearch()` click search or reset, then wait for the network to settle.
-- **Antibot and admin**
-  - `solveHumanCheck()` ticks the altcha widget (`force: true`) and waits for `data-state=verified`.
-  - `adminMenuLinks()` opens the admin menu, yields its link hrefs, and closes it with Esc.
-  - `isTurnedBack(path)` asserts that the router redirects to `/en` with a `.v-alert` notice.
-- **API and downloads**
-  - `refusedWith(device, method, path, body, status, code?)` makes a call as a second device through `requestAsDevice`. It asserts the HTTP status and, optionally, `errors[0].code`.
-  - `servedFileName(header)` extracts the filename from a `content-disposition` header using the `content-disposition` package.
-- **Audit**
-  - `AuditRowLike` is the audit row shape the history journeys read.
-  - `auditRowsFor(targetId)` reads the admin audit API (`GET /audit?target=…&pageSize=100`) as the `admin` role and yields the items.
-  - `auditHas(targetId, action)` polls through `eventually` until a row with that `action` exists.
+- **`refuseALogin()`**: sends a wrong-password `POST /account/login` as the demo `user` account. This creates an audit incident, since only refused sign-ins appear in the operator's trail. It uses a plain request and does not go through the login form.
+- **`fillSignupForm(email, password)`**: fills and submits the signup form already on screen. It ticks the required terms checkbox, `signup-terms-accepted`, specifically.
+- **`signUp(email, password)`**: visits `/en/signup`, fills the form, and waits for `#home-page`. The user ends up signed in and unverified.
+- **`submitLoginForm(email, password)`**: fills and submits the login form already on screen, then waits for the URL to leave `/login`.
+- **`signInWith(email, password)`**: visits `/en/login` and submits the form. It is for accounts a journey created itself. `cy.loginAs` covers seeded accounts.
+- **`eventually(read, isDone, what, attemptsLeft)`**: polls `read` every 500 ms, up to 20 attempts. It asserts `isDone` on the last read, so a bare call works as a check.
+- **`carriesAnotherLink(known)`**: a predicate factory over `MailedEmail`. It is true when a mail has a `linkUrl: ` line other than the known one, which separates a second mail from the first in one inbox.
+- **`listedIds()`**: returns the ids parsed from the `href` of each `[data-test=row-view]` link in a staff list.
+- **`submitSearch()` / `resetSearch()`**: click the search or reset button, then call `cy.settleNetwork()`. They need `cy.trackNetwork()` called before the visit.
+- **`solveHumanCheck()`**: ticks the `altcha` widget's checkbox with `force: true` and waits for `data-state=verified`. Only the antibot run (`*.antibot.cy.ts`) has a check to solve.
+- **`adminMenuLinks()`**: opens the admin menu, collects the hrefs of its `[role=menu] a` links, and closes the menu with Esc.
+- **`isTurnedBack(path)`**: visits a forbidden address. It asserts a redirect to `/en` (Home) with a `.v-alert` notice.
+- **`refusedWith(device, method, path, body, status, code?)`**: makes a call via `requestAsDevice` and asserts the HTTP status. When given, it also asserts that `errors[0].code` matches.
+- **`servedFileName(header)`**: parses a `content-disposition` header with the `content-disposition` package and returns the filename.
+- **`AuditRowLike`**: interface for an audit row (action, outcome, actorRole, targetId, metadata).
+- **`auditRowsFor(targetId)`**: fetches up to 100 audit rows for a target via `cy.apiAs('admin', 'GET', '/audit?...')`.
+- **`auditHas(targetId, action)`**: uses `eventually` to wait until a row with the given action exists.
 
 ## Relationships
-- **Imports**
-  - `./harness` supplies `requestAsDevice`, `Device`, and `DeviceResponse`.
-  - `scripts/e2e/mail-message` supplies the `MailedEmail` type.
-- **Consumers**
-  - The journey specs among the neighbors (ac5, ac6, ac13, ac14, ac16, ac18, ac20, ac21, at10) use these steps. `ac18` is the antibot journey and uses `solveHumanCheck`.
-  - The webhooks, a11y, and harness specs, and `scripts/e2e/device-session.ts` and `scripts/lighthouse/evaluate.ts`, are also linked in the dependency graph.
+- Imports `requestAsDevice`, `Device` and `DeviceResponse` from `./harness`, and the `MailedEmail` type from `scripts/e2e/mail-message`. The device and mail-message scripts in `scripts/e2e/` are the matching infrastructure for the multi-device and inbox steps.
+- Relies on custom commands defined elsewhere: `cy.accountOf`, `cy.env`, `cy.apiAs`, `cy.trackNetwork`, `cy.settleNetwork`.
+- It is consumed by the journey specs under `tests/e2e/specs/journeys/` (password, details and picture, two-factor edges, antibot login, stale mail link, "it was not me", agreements, script tokens). Module specs (registration, a11y, webhooks) and the harness spec are also neighbors. Which helpers each of these imports is not visible from this file.
 
 ## Notes
-- `submitSearch` and `resetSearch` need network tracking to have been set up before the visit.
-- `solveHumanCheck` only applies to the antibot run. Other runs have no human check to solve.
-- `eventually` exists because some consequences, such as refunds and audit writes, arrive through events after the request that caused them.
-- Selectors rely on `data-test` attributes and a few ids (`#home-page`, `#signup-page`).
-- The paths are hard-coded to the `/en` locale.
+- `eventually` is for effects that arrive through events, not inside the causing request. `auditHas` is an example, since the audit write follows the request.
+- `solveHumanCheck` only works in the antibot run.
+- `submitSearch` and `resetSearch` hang or misbehave unless `cy.trackNetwork()` ran before the visit.
+- Locale is hard-coded to `/en` in `signUp`, `signInWith` and `isTurnedBack`.

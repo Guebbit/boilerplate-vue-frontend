@@ -1,35 +1,26 @@
 ---
 source: scripts/e2e/mail-filters.ts
 source_sha256: 1f07331a28729eb3bda052316451c82993278babe3c38cf7b45e3b482a7c90de
-context_sha256: fd317395fc68d8e2ae76851db5be4a39fadf0d7b5770a70e2e843a7f9ae0d8ed
-generated_at: 2026-12-24T23:25:50.668289+00:00
+context_sha256: a131b3f5893ad745130f14c7b918b3ae17df58eed246f78fe67ddee0b454280e
+generated_at: 2026-12-29T05:47:47.756153+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/mail-filters.ts
 
 ## Purpose
-Provides predicate matchers for `cy.emailTo(address, matches)`, which pick out the email a spec means from an address's mail. The demo outbox records each send's template and language, but a live SMTP inbox records only the rendered message. Each matcher therefore defines what it does when that metadata is missing, so one spec runs on both profiles. The file is pure and sits outside `tests/support/e2e/` so the unit suite can test it without a browser.
+Provides matcher factories for `cy.emailTo(address, matches)`, which pick out the email a spec means from those sent to an address. The demo outbox records each send's template and language. A live SMTP inbox records neither, only the rendered message. Each matcher therefore defines what it does when that data is missing, so one spec runs on both profiles. The file is pure and sits outside `tests/support/e2e/`, so unit tests can cover the rules without a browser.
 
 ## Key elements
-- `byTemplate(name, liveSubject?)` matches an email rendered from one outbox template.
-  - If the email has a `template`, it must equal `name`.
-  - If not (live inbox), it matches when `liveSubject` is omitted, or when the subject includes `liveSubject`.
-- `inLocale(tag, liveSubject?)` matches an email sent in one language.
-  - If the email has a `locale`, it must equal `tag`.
-  - If not, it matches when `liveSubject` is omitted, or when the subject contains that fragment of the translated subject.
-- `mailAbout(subject, reference)` matches the email about one record.
-  - The subject must contain `subject` (case-insensitive).
-  - The email must also mention `reference`, checked with `mailMentions`.
-  - It works the same on both profiles and survives a sender or template moving between modules.
+- `byTemplate(name, liveSubject?)` matches on the outbox template name when `email.template` is present. If the email has no template, it matches when `liveSubject` is omitted or the subject contains it.
+- `inLocale(tag, liveSubject?)` matches on `email.locale` when present. Otherwise it falls back to the same `liveSubject` subject check.
+- `mailAbout(subject, reference)` matches when the subject contains `subject` (case-insensitive) and `mailMentions(email, reference)` is true. It works the same on both profiles and survives a sender or template moving between modules.
 
 ## Relationships
 - Imports `mailMentions` and the `MailedEmail` type from `scripts/e2e/mail-message.ts`.
-- `tests/support/e2e/commands.ts` is a graph neighbor and the matchers are written for `cy.emailTo`.
-- The module specs (`profile.cy.ts`, `users.cy.ts`) and the journey specs (`ac1`, `ac2`, `ac13`, `ac21`, `ac22`, `ac24`, `in1`) are listed as neighbors.
-- `tests/unit/scripts/e2e/mail-filters.spec.ts` pins the matching rules.
+- `tests/support/e2e/commands.ts` (the `cy.emailTo` command) and the listed Cypress specs (account profile, personal tokens, users, and the `ac*`/`in1` journey specs) use these matchers to select emails.
 
 ## Notes
-- A live email with no template name matches `byTemplate` by default. The template check is otherwise done on the subject (`expectMailTemplate`), and refusing every live email would hide the one the spec is waiting for.
-- Pass `liveSubject` whenever the mail is the proof. Without it, another mail to the same address in a live inbox would also match.
-- Without `liveSubject`, `inLocale` is only as strict as the other filters in the spec.
+- `byTemplate` with no `liveSubject` matches every live email. Pass `liveSubject` whenever the mail is the proof, because the inbox may hold other mail to the same address.
+- `inLocale` without `liveSubject` matches every live email, so it is only as strict as the spec's other filters.
+- The template check on live mail falls to the subject elsewhere (`expectMailTemplate`).

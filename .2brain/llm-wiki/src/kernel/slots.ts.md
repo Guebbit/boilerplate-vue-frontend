@@ -1,35 +1,29 @@
 ---
 source: src/kernel/slots.ts
-source_sha256: a6b647a8f74648c9094a56eea0e09c03d048e476e42504820511262e99d43d99
+source_sha256: 3876fa9dfd27b3ded359ed924cfff4d19a1666c5773f79b4009fdce6cdd00a0f
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T10:05:33.189680+00:00
+generated_at: 2026-12-29T05:55:12.403401+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/slots.ts
 
 ## Purpose
-Defines the extension-point mechanism ("slots") of the kernel. A module *owns* a slot (a place in one of its views); other modules *contribute* components to it via their manifest's `slots` field. The owner calls `useSlot(name)` and renders whatever arrives, so dependencies run contributor → owner and the owner never imports its contributors (e.g. a product page can offer "add to cart" without `products` knowing the cart exists).
+Defines the extension-point mechanism (slots). A module *owns* a slot, meaning a place in one of its views. Other modules *contribute* components to it through their manifest's `slots` field. The owner calls `useSlot(name)` and renders whatever arrives, so it never imports its contributors. The dependency runs contributor → owner. For example, a product page can offer "add to cart" without `products` knowing the cart exists.
 
 ## Key elements
-- **`SlotNames`** (interface): the registry of every slot name. It declares the shell's slots and `profile-sections` here; all other slots are added by the owning module via declaration merging in its `module.ts`. Declared slots:
-  - `app-bar`: shell app bar, beside the account menu. Mounted for guests too, so contributions manage their own visibility.
-  - `profile-sections`: profile page panel grid, between sessions and data export.
-  - `app-banners`: shell, inside `<v-main>` above the hero.
-  - `app-dialogs`: shell, beside `DialogHost`.
-  - `human-check`: any form view that sends an antibot token. Components emit `solved(token: string)`.
-  - `home`: the shell's Home page.
-  - `app-footer`: shell footer, under the links.
-- **`SlotName`**: `keyof SlotNames`, covering the declared slots plus every merged-in one.
-- **`Slots`**: `Partial<Record<SlotName, Component[]>>`, mapping slot name to contributed components in module order.
-- **`SLOTS_KEY`**: Vue `InjectionKey<Slots>` (`Symbol('module-slots')`) under which the composition root provides the collected slots.
-- **`useSlot(name)`**: injects `SLOTS_KEY` (default `{}`) and returns that slot's `Component[]`, or `[]` when nothing is provided or nobody contributes.
+- **`SlotNames`** (interface): the registry of slot names. It declares the shell's slots and the framework's own: `app-bar`, `profile-sections`, `app-banners`, `app-dialogs`, `human-check`, `home` and `app-footer`. Each is typed `true`, and its doc comment describes where it renders and what props it receives. Modules add their own slots by declaration merging into this interface, in their `module.ts`.
+- **`SlotName`** (type): `keyof SlotNames`, so it covers the built-in names plus any merged ones.
+- **`Slots`** (type): `Partial<Record<SlotName, Component[]>>`, which maps a slot name to the components contributed to it, in module order.
+- **`SLOTS_KEY`** (const): the Vue `InjectionKey<Slots>` (`Symbol('module-slots')`) under which the composition root provides the collected slots.
+- **`useSlot(name)`**: injects `SLOTS_KEY` with a default of `{}` and returns the slot's `Component[]`. It returns `[]` when nothing is provided or nobody contributes.
 
 ## Relationships
-No dependency-graph neighbors. The file imports only `inject` and the `Component` and `InjectionKey` types from `vue`. By its doc comments, the composition root gathers contributions with `collectModuleSlots` (not defined here) and provides them under `SLOTS_KEY`.
+No graph neighbors. The doc comment says the composition root gathers every enabled module's contributions once, through `collectModuleSlots`, which is defined elsewhere. The root provides the result under `SLOTS_KEY`. Owning views call `useSlot`. Contributing modules declare their components in the manifest `slots` field. `docs/understand/layers.md` covers the layering.
 
 ## Notes
-- The kernel doesn't know about Pinia or what a slot's component does. It only transports components.
-- Each slot's owner documents the props its components receive. Most slots here receive none.
-- A module that fills a slot whose owner module isn't installed fails `type-check-only`. This is intentional, because the contribution would have nowhere to render.
-- `useSlot` uses `inject`, so it must be called in a component's `setup` (or another injection context).
+- The kernel only imports `vue` (`inject`, plus types). It knows nothing about Pinia or what a slot's component does.
+- Only the shell's slots and `profile-sections` are named here. Other slots are meant to be declared by their owning module through interface merging.
+- If a module fills a slot whose owner isn't installed, `type-check-only` fails. This is intentional, because the contribution would have nowhere to render.
+- Several slot comments say contributions receive no props. A contribution to `app-bar` must handle its own visibility, since it is mounted for guests too.
+- `human-check` is the exception on props. It receives an optional `resetSignal` and emits `solved(token)`.

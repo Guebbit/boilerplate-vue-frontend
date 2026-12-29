@@ -1,52 +1,48 @@
 ---
 source: src/kernel/registry.ts
-source_sha256: 5dcea83f3fc5ff27d7316424c13d4b58029e9ca2c5893638830caa24f8011638
-context_sha256: 59831360e80bceafa4534c1988fa55c00dca81ccbbb9daf08662a8904e3fc5f4
-generated_at: 2026-12-24T23:31:23.582337+00:00
+source_sha256: c8636925fe75b9041fc8f9891b2f86abae07fcb6d3163a0ce75f17db9e126637
+context_sha256: d047ba3a27252f60e384c1203ccfb09fbda310a0918fd3cfa9b6a45d1eaf0e7f
+generated_at: 2026-12-29T05:54:58.455502+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/registry.ts
 
 ## Purpose
-Defines the typed module registry for the frontend. Each domain module declares everything the application must do on its behalf (routes, navigation, audit hints, tours, development-panel content, and more) in one `AppModule` object. The registry turns the enabled-module list from `src/modules.ts` (generated from the folders) into a running application. It mirrors the backend registry's idea and field names (`name`, `routes`). Routes are vue-router records, and there is no `basePath`. Modules are listed explicitly rather than discovered from the filesystem, which keeps the registry statically typed and tree-shakeable. Enabling or disabling a domain is a one-line edit.
+Defines the module registry's type contract. A module is declared as one typed object (`AppModule`) listing everything the application should do on its behalf: routes, navigation entries, audit and event link targets, tour steps, and development-panel blocks. The enabled modules are listed explicitly in `src/modules.ts`, which is generated from the folders. The registry deliberately does not discover modules from the filesystem. The explicit list keeps the build statically typed and tree-shakeable, and it makes enabling or disabling a domain a one-line edit. It mirrors the backend registry's field names (`name`, `routes`), but routes are vue-router records and there is no `basePath`.
 
 ## Key elements
-- `AppModule`: the interface each module declares. Fields visible in the provided portion:
-  - `name`: must match the folder name under `src/modules/`.
-  - `routes`: `RouteRecordRaw[]`, spliced into the localised route tree.
-  - `navigation?`: `AppNavigationEntry[]`.
-  - `auditTargets?`: maps a `targetType` to the route name of the staff page for that record.
-  - `auditFlags?`: audit-log `metadata.<flag>` names, read from `audit-flag.<flag>` in the dictionary.
-  - `eventTargets?`: maps an event family or exact event name to a staff route name, or to `false` when the record is gone.
-  - Further fields, including the development-panel blocks, are declared beyond the shown portion.
-- `AppNavigationSection` (`'main' | 'account' | 'admin'`) and `NAVIGATION_SECTIONS`: where an entry sits in the chrome, and the order the mobile drawer lists the sections.
-- `AppNavigationEntry`: one navigation entry.
-  - `name`: route name. The route's `meta.access` decides visibility.
-  - `label`: i18n key.
-  - `plural?`: pluralization index for the label.
-  - `order?`: sort key, spaced by tens. Absent sorts last.
-  - `badge?`: accessor returning a `Ref<number | undefined>`.
-  - `section?`: placement. Absent means `main`.
-  - `group?`: i18n key of a sub-heading.
-  - `pinned?`: also worn as a button beside the account menu.
-  - `detail?`: accessor returning a `Ref<string | undefined>`.
-  - `icon`: required Vue `Component`.
-- `AppTourStep`: one step of a guided tour (`tour`, `id`, `target` matching `data-tour`, `title`/`body` i18n keys, `order?`).
-- `AppTourDefinition`: `version` (bumping it re-shows the tour) and `auto?` (opens after the first sign-in).
-- `AppDevelopmentLine` and `AppDevelopmentBlock`: content for the Home page development panel. A line has `text`, an optional live `detail()`, `route`, `routeOf` and `serverOnly`. A block has an optional `module`, plus `title`, `docs` and `lines`.
-- The file imports types for `TranslationDictionaries`, `LocaleOverridesSource`, `SessionCredential`, `SlotName`/`Slots` and `ResponseSchemaRoute`. These presumably back `AppModule` fields beyond the shown portion.
+- `AppModule`: the main interface.
+  - `name` must match the folder name under `src/modules/`.
+  - `routes` is a `RouteRecordRaw[]` spliced into the localised route tree.
+  - Optional `navigation` is a list of `AppNavigationEntry`.
+  - Optional `auditTargets` maps an audit row's `targetType` to the route name of the staff page for that record. A type no enabled module declares shows as plain text.
+  - Optional `auditFlags` lists the `metadata.<flag>` flags the module's audit entries carry. Each flag reads `audit-flag.<flag>` in the dictionary.
+  - Optional `eventTargets` maps an outbox event name, or its first segment, to a staff route. An exact name wins over its family, and `false` means the record is gone, so there is no link.
+  - Further fields exist (the development blocks are among them), but this page's source excerpt cuts off before the rest of the interface.
+- `AppNavigationEntry`: a navigation contribution.
+  - `name` is the route name to link to.
+  - `label` is an i18n key.
+  - `icon` is required, so a missing icon is a compile error.
+  - Optional fields: `plural`, `order`, `section`, `group`, `pinned`, and the reactive accessors `badge` and `detail`.
+  - It has no visibility flag. Visibility comes from the target route's `meta.access`.
+- `AppNavigationSection` (`'main' | 'account' | 'admin'`) and `NAVIGATION_SECTIONS`: the placement sections and the order the mobile drawer lists them.
+- `AppTourStep`: one guided-tour step with `tour`, `id`, `target` (matches a `data-tour` attribute), `title`, `body` (i18n keys) and `order`.
+- `AppTourDefinition`: a tour's `version` and an optional `auto` flag. Bumping `version` shows the tour again to everyone. The shell's `app/tours/catalogue.ts` reads it.
+- `AppDevelopmentBlock` and `AppDevelopmentLine`: the data the Home development panel draws. A block has `title`, `docs`, `lines` and an optional `module`. A line has `text`, an optional live `detail()`, `route`, `routeOf` and `serverOnly`.
 
 ## Relationships
-- `src/app/dev/DevelopmentPanel.vue` renders the development-panel blocks, which are the `AppDevelopmentBlock` and `AppDevelopmentLine` types.
-- `src/i18n/index.ts` supplies the `TranslationDictionaries` type this file imports. `src/modules/locales/store.ts` and `src/modules/locales/views/LocaleEntries.vue` sit in the same dictionary and locale area, and `scripts/audit/unused-locale-keys/scan.ts` scans locale keys. Their exact use of the registry is not visible in the provided portion.
-- `tests/cross-cutting/registry.spec.ts` tests the registry. The `icon` doc comment names it as the place a missing icon would otherwise surface.
-- `docs/reference/src-app.md` and `docs/reference/src-modules.md` document the app and modules.
-- `src/modules/observability/components/AdminOverviewTab.vue` and `src/modules/locales/tests/use-dictionary-aggregation.spec.ts` are graph neighbors. The shown portion doesn't show how they interact with the registry.
+- `src/modules.ts`, which is not in the graph list, supplies the enabled modules that this file's types describe.
+- `src/app/dev/DevelopmentPanel.vue` is a likely consumer of the development block and line shapes. Its shell role is only described in the comments, so treat that as unconfirmed.
+- `src/i18n/index.ts` and `src/modules/locales/store.ts` sit next to the registry through the `TranslationDictionaries` and `LocaleOverridesSource` types it imports. Their code is not visible in this excerpt.
+- `src/modules/observability/components/AdminOverviewTab.vue`, `scripts/audit/unused-locale-keys/scan.ts` and `src/modules/locales/tests/use-dictionary-aggregation.spec.ts` are graph neighbours, but their use of the registry is not visible in this excerpt.
+- `tests/cross-cutting/registry.spec.ts` tests the registry. A comment here mentions it catching icon problems, but required `icon` now makes a missing icon a compile error instead.
+- This file imports types from `@/infrastructure/http/response-schema-map`, `@/infrastructure/session`, `@/infrastructure/locale-overrides`, `@/i18n` and `@/kernel/slots`. Other imports are `vue` and `vue-router` types.
 
 ## Notes
-- Visibility belongs to the route (`meta.access`), not to navigation entries. Entries deliberately have no visibility flag, so there is only one source of truth. `section`, `group` and `pinned` are placement only.
-- `badge` and `detail` are accessors that run once inside component setup, after pinia is installed. They let the shell render a module's state without knowing its store.
-- Entries with the same `group` should be adjacent by `order`. The heading is drawn above the first of a run, so a stranger between two of them would split the group.
-- Tour steps carry no visibility rule. A step whose `target` isn't on screen is skipped, and a step naming an unknown tour is never reached.
-- The interface is meant to stay small. A field that only one module fills, or that nothing reads at runtime, doesn't belong in `AppModule`.
+- The interface is meant to stay small. A field only one module fills, or one nothing reads at runtime, does not belong in it. Dependencies between modules are expressed as `import`s and prose, not as fields.
+- Placement is not permission. `section`, `group` and `pinned` only change presentation, and access always comes from the route.
+- `badge` and `detail` are accessors called once inside component setup, after pinia is installed, so they can reach stores.
+- `order` values are spaced by tens, and entries without one sort last.
+- Entries with the same `group` should be adjacent by `order`. Otherwise the group heading is drawn twice.
+- A tour step whose `target` is not on screen is skipped, and a step naming an unknown tour is never reached.

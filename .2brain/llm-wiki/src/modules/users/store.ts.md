@@ -1,48 +1,53 @@
 ---
 source: src/modules/users/store.ts
-source_sha256: 57c0b68b449d2b97aa190281d65290aeb2a869f0504d8534321a05f4f71aa2be
-context_sha256: be3a1123ad535553b78d8247bd5134346dc8a0888c60f42cc528e721429dc11e
-generated_at: 2026-12-14T11:13:30.528955+00:00
+source_sha256: 8001eb659501c36d010fca88bd28a3f72f1d9bc8c80e51ceac5d8db8066f5cec
+context_sha256: f4bc112445e151d78df7e6f198a1631be30fe35ce35ddaf098263a67ad4b7ca5
+generated_at: 2026-12-29T06:10:42.900096+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/store.ts
 
 ## Purpose
-Pinia store (`useUsersStore`, id `'users'`) for the users resource. It builds users CRUD, a record cache, and paginated search on the toolkit's `useStructureCrudApi`. It adds a multipart branch for avatar uploads, plus hand-written actions for hard delete, restore, activate/deactivate, and role assignment and revocation.
+Defines the Pinia `users` store. It uses the toolkit's `useStructureCrudApi` to provide users CRUD, a record cache, and paginated search. It adds a multipart branch for create/update when an avatar is attached. It also adds hand-written actions for hard delete, restore, activate/deactivate, and role changes. These sit on top of the generated API client (`@api`).
 
 ## Key elements
-- **`useUsersStore`**: the Pinia store. It destructures and exposes what `useStructureCrudApi` generates:
-  - Cache and selection: `users` (the dictionary), `usersList`, `addUser`, `selectedUserId`, `currentUser`.
-  - Search and pagination: `filters`, `loading`, `pageCurrent`, `pageSize`, `pageTotal`, `pageItemList`.
-  - Fetching: `fetchUsers`, `fetchPaginationUsers`, `watchSearchUsers`, `fetchOneUser`, `watchOneUser`, `invalidateTarget`.
-  - Writes: `createUser`, `updateUser`, `deleteUser` (soft delete).
-- **`UserRecord`**: exported type alias of `User`. It is the shape the store caches, whether from a full record or a list row.
-- **API mapping** passed to the toolkit:
-  - `list` and `search`: both call `listStale.note(...)` and convert rows with `asRecords`. `search` also wraps the single-string `id` filter into an array, parses `sort` with `sortTokensOf(filters.sort, UserSortItem)`, and returns `totalItems` from `response.meta`.
-  - `get`: calls `getUserById`.
-  - `create`: uses the multipart endpoint when `imageUpload` is present, otherwise the JSON endpoint.
-  - `update`: sends a PATCH. With an upload it goes through `uploadThenClear`: a multipart request first, then a JSON PATCH for any null clears.
-  - `remove`: calls `deleteUserById`.
-  - `optimisticPatch`: drops the `Blob` and uses `omitNulls` to leave out null `locale`, `phone`, `website` and `imageUrl`.
-- **`hardDeleteUser(userId)`**: permanent delete through `deleteTarget` and `hardDeleteUserById`. It is a separate method from soft delete, so the irreversible path can't be reached by a flag.
-- **`restoreUser(userId)`**: undoes a soft delete via `restoreUserById`. It puts the response into the cache with `addUser`.
-- **`activateUser` / `deactivateUser`**: call the activate and deactivate endpoints and cache the returned user. Deactivation locks the account out and ends its sessions.
-- **`assignRole(userId, role)` / `revokeRole(userId)`**: call `assignUserRole` and `revokeUserRole`. Assigning replaces the current role. A 409 `USER_ROLE_ALREADY_ASSIGNED` is returned if the role is already held, and a 409 `USER_ROLE_NOT_ASSIGNED` if there is no role to revoke. Both cache the returned user.
-- **`applyAccessChange`**: the module header says it turns a confirmed role/status choice into the right calls. Its body is not shown in the visible content.
-- **`UsersFilters`** (local type): `SearchUsersRequest` minus pagination, with `id` as a single string and `sort` as one CSV string, which is the form a URL holds.
-- **`USER_LIST_KEYS` / `asRecords`**: list the fields a `UserListItem` declares. `asRecords` uses `unsetOmitted` to set omitted fields to `undefined`, so a `partial` merge clears fields that changed since the record was cached.
+- `useUsersStore`: the Pinia store, exported as a setup store with id `'users'`.
+- `UserRecord`: exported type alias for `User`. It is also what list rows are cached as.
+- `useStructureCrudApi<UserRecord, string, UsersFilters, CreateUserRequestMultipart, UpdateUserData, AxiosRequestConfig>`: the generated CRUD layer, configured with `resourceKey: 'users'` and the shared `queryClient`. The store re-exports these from it:
+  - state: `users` (dictionary), `usersList`, `selectedUserId`, `currentUser`, `filters`, `loading`, paging refs, `pageItemList` and `isPlaceholder`
+  - actions: `fetchUsers`, `fetchPaginationUsers`, `watchSearchUsers`, `fetchOneUser`, `watchOneUser`, `invalidateTarget`, `createUser`, `updateUser`, `deleteUser`, `deleteTarget`, `fetchAny`
+- Config callbacks passed to the toolkit:
+  - `list` and `search` read from the API. `search` wraps the single `filters.id` into the array the API expects and turns the CSV `sort` into tokens with `sortTokensOf(..., UserSortItem)`.
+  - `get` reads one user.
+  - `create` and `update` use the multipart endpoints when `imageUpload` is present. Otherwise they use plain JSON. `update` is a PATCH, not a PUT.
+  - `remove` is the soft delete.
+  - `optimisticPatch` drops `imageUpload` and strips `null` from `locale`, `phone`, `website` and `imageUrl` via `omitNulls`.
+- `hardDeleteUser(userId)`: irreversible delete through `deleteTarget`. It is a separate method so a boolean flag can't trigger it by accident.
+- `restoreUser(userId)`: undoes a soft delete with `restoreUserById` inside `fetchAny`, then caches the result with `addUser`.
+- `alreadySo` (internal): turns an "already so" error code into success if a re-read account holds the requested state.
+- `readAgain` (internal): fetches an account past the cache and stores it.
+- `asRecords` and `USER_LIST_KEYS` (internal): mark list-row fields that are omitted as `undefined`, so the `partial` merge clears them.
+- `listStale` (internal): created with `createListStaleTracker`. It is fed by `list` and `search`.
+- Also per the header doc and imports: `activateUser` / `deactivateUser`, `assignRole` / `revokeRole`, and `applyAccessChange`. I could not see their bodies in the excerpt.
 
 ## Relationships
-- **`src/modules/users/views/UsersList.vue`, `src/modules/users/views/UserCreate.vue`, `src/modules/users/views/UserEdit.vue`, `src/modules/users/views/UserTarget.vue`**: the views that consume the store. The comments say `UserEdit.vue` sends only the fields its form holds, which is why updates are PATCH. They also say `UsersList.vue` stores list reads with `partial: true`.
-- **`src/modules/users/index.ts`**: the module entry in the same directory.
-- **`src/modules/users/tests/store.spec.ts`, `src/modules/users/tests/user-create-view.spec.ts`, `src/modules/users/tests/user-view.spec.ts`, `src/modules/users/tests/users-list-view.spec.ts`**: tests covering the store and its views.
-- **`scripts/lighthouse/summary.ts`**: related through the dependency graph. The visible content shows no direct interaction.
+- `src/modules/users/index.ts`: module entry point that relates to the store through the dependency graph.
+- `views/UsersList.vue`, `UserCreate.vue`, `UserEdit.vue`, `UserTarget.vue`: views that depend on the store. The code comments say `UsersList.vue` stores list reads with `partial: true`, and `UserEdit.vue` sends only the fields its form holds.
+- `tests/store.spec.ts` and the `user-*-view.spec.ts` and `users-list-view.spec.ts` specs: tests that cover the store and its views.
+- `scripts/lighthouse/summary.ts`: a graph neighbor. Nothing in the visible content shows how it interacts with the store.
+- External dependencies, which are not graph neighbors:
+  - `@api` (generated client)
+  - `@types`
+  - `@guebbit/vue-toolkit`
+  - `@/infrastructure/*` utils (`forms`, `already-done`, `errors`, `sort`, `list-row`, `query-client`)
+  - `@api/error-codes`
 
 ## Notes
-- The store also relies on shared helpers: `omitNulls` and `uploadThenClear` (forms utilities), `sortTokensOf` (sort utilities), `createListStaleTracker` and `unsetOmitted` (list-row utilities), and `queryClient`, passed as `{ resourceKey: 'users', queryClient }`. It gets `useStructureCrudApi` from `@guebbit/vue-toolkit`, and the API client functions and types from `@api` and `@types`.
-- The comments describe the products store as deliberately identical in shape, differing only in endpoints and filters.
-- `UpdateUserData` is the JSON PATCH body plus an optional `imageUpload`. It is used instead of the generated multipart type, which has no `imageUrl` field, so a multipart write alone cannot clear the image.
-- `hardDeleteUser` is irreversible, while `deleteUser` leaves the record with `deletedAt` set and can be restored. A second `deleteUser` does not restore; DELETE is one-way on the API.
-- `listStale` tracks which cached accounts a list row has disagreed with since their last detail read.
-- The `role` passed to `assignRole` should come from the session's `grantableRoles`.
+- The users and products stores are deliberately identical in shape apart from endpoints and filters.
+- `UsersFilters.id` is a single string in the UI. `search` wraps it into a one-element array for the API.
+- A save that uploads an image and also clears fields goes out as two requests through `uploadThenClear`: multipart first, then a JSON PATCH. A multipart part can't carry `null`.
+- The multipart request type has no `imageUrl` field, so `UpdateUserData` is built from the JSON body type plus `imageUpload`.
+- In `optimisticPatch`, a `null` means "leave the optimistic guess alone". The real clear shows up once the response arrives.
+- The soft-delete `remove` and `hardDeleteUser` both treat a 404 as done, unless the account can still be read (`orAlreadyGone` with `readAgain`).
+- Soft delete is one-way on the API. Only `restoreUser` (`POST /users/{id}/restore`) undoes it.

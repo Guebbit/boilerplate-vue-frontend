@@ -1,33 +1,33 @@
 ---
 source: scripts/testing/pull-artifact.ts
-source_sha256: e58b70c6f1268920c36231d79c7558a6a01170a2682f866ba89a2a12d26caf1a
+source_sha256: d2bff7b797e1f2bc1a3933fd67baff3e1377c1508d02cf9267a685bef859bda0
 context_sha256: 32a9bf42c4f321a389f728d2db0edee2fe14cb03951d9db0873f6dfbb53696af
-generated_at: 2026-12-19T06:07:06.988768+00:00
+generated_at: 2026-12-29T05:48:58.202629+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/testing/pull-artifact.ts
 
 ## Purpose
-Downloads the newest artifact uploaded by a scheduled GitHub Actions run and copies chosen files from it into the local checkout. It is the GitHub half of the `pull-*` scripts. Scheduled runs have no write access, so they upload their results as artifacts instead of committing them. Requires the GitHub CLI, logged in with `gh auth login`.
+Downloads the newest artifact uploaded by a scheduled GitHub Actions run and copies selected files from it into the local repo. Scheduled runs have no write access, so they upload their results as artifacts instead of committing them. This file is the GitHub half of the `pull-*` scripts. It requires the GitHub CLI to be logged in (`gh auth login`).
 
 ## Key elements
-- `pullArtifact(artifact, log)` is the only function the file exports besides the `PulledFile` interface.
-  - `artifact` is `{ name, files }`.
-  - It lists artifacts by name and picks one with `newestArtifact`. It downloads that artifact's run and copies the files out.
-  - It logs `[log] targets ← run <id> (<created_at>).`
-  - It throws if no unexpired artifact from a run on `main` exists, or if GitHub can't be reached.
-- `PulledFile` is the interface `{ inArtifact, target }`. `inArtifact` is the file's path inside the artifact. `target` is the destination relative to the repo root, and missing folders are created.
-- `listArtifacts` (internal) runs `gh api repos/{owner}/{repo}/actions/artifacts?name=…&per_page=100`. `gh` fills in owner and repo from the checkout's remote. 100 is the page maximum.
-- `download` (internal) runs `gh run download <runId> --name <name> --dir <dir>`.
-- `copyInto` (internal) builds a copier that creates the target's folder and then copies one file.
-- `downloadAndCopy` (internal) creates a temp directory under the OS temp dir and downloads the artifact into it. It copies all files in parallel, then removes the directory in a `finally`, so cleanup happens even on failure.
+- `PulledFile` (exported interface): one file to copy. `inArtifact` is its path inside the artifact. `target` is its destination relative to the repo root, and missing folders are created.
+- `pullArtifact(artifact, log)` (exported): the entry point. `artifact` is `{ name, files }`, and `log` is the tag used in the console message.
+  - It lists artifacts by name, picks one with `newestArtifact`, and downloads that artifact's run.
+  - It copies the files out and logs `[log] targets ← run <id> (<created_at>).`
+  - It throws if no unexpired artifact from a run on this repository's own `main` exists. It also throws if GitHub can't be reached.
+- `listArtifacts` (internal): runs `gh api repos/{owner}/{repo}/actions/artifacts?name=…&per_page=100`. `gh` fills in owner and repo from the current checkout's remote. 100 is the endpoint's page maximum.
+- `download` (internal): runs `gh run download <runId> --name <name> --dir <dir>`.
+- `copyInto` (internal): builds a copier that creates the target's parent folder and then copies the file.
+- `downloadAndCopy` (internal): downloads into a `mkdtemp` folder under the OS temp dir, copies all files in parallel, and removes the folder in a `finally` step.
 
 ## Relationships
-- `./github-artifacts` supplies the `GitHubArtifact` type and `newestArtifact`, which does the selection of the unexpired artifact from a run on `main`.
-- The neighbors `scripts/lighthouse/pull-baseline.ts`, `scripts/mutation/pull-report.ts` and `scripts/mutation/ci/cli.ts` are in its dependency graph. The `pull-*` scripts are the intended callers, and the header calls this file their shared GitHub half. The file doesn't show which neighbors call it or how.
+- Uses `newestArtifact` and the `GitHubArtifact` type from `./github-artifacts` to choose among the listed artifacts. That choice supplies `workflow_run.id` and `created_at`.
+- The neighbors `scripts/mutation/pull-report.ts` and `scripts/lighthouse/pull-baseline.ts` are the other `pull-*` scripts and presumably call `pullArtifact` with their artifact name and files. `scripts/mutation/ci/cli.ts` is also listed as a neighbor. The file content doesn't show how any of these use it.
 
 ## Notes
-- It calls `gh` through `execFile` with an argument list, never a shell.
-- Only the first 100 artifacts with the given name are considered.
-- The artifact name is interpolated into the API URL without encoding.
+- `gh` is invoked through `execFile` with an argument list, never through a shell.
+- The artifact `name` is interpolated into the API query string without URL-encoding.
+- Cleanup of the scratch folder runs even if the download or a copy fails.
+- Existing target files are overwritten, because `copyFile` is called without flags.

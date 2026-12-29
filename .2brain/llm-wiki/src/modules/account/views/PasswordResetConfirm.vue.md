@@ -1,50 +1,47 @@
 ---
 source: src/modules/account/views/PasswordResetConfirm.vue
-source_sha256: a61117dfe95ed650307f8ee1ab2ac790e20a95fedd213d48639936952e9efd1d
+source_sha256: 349e5742198d444a011ad302afa27860e920511e0f58cc92e9f2758ee6bddc89
 context_sha256: 878050fd48a0dd404335aa4e548295e633254f489658b3a7064b6bd535a08e9e
-generated_at: 2026-12-14T10:34:33.558334+00:00
+generated_at: 2026-12-29T06:00:57.579358+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/PasswordResetConfirm.vue
 
 ## Purpose
-Public page where a visitor sets a new password using an emailed one-time token. It serves two routes through a `mode` prop: `reset` (the normal reset link) and `setup` (the `account-setup` link sent when staff create an account). On success it shows a toast and redirects to `Login`.
+Public page where a visitor sets a new password using a one-time emailed token. It serves two routes through a `mode` prop: `reset` (plain password reset) and `setup` (the `account-setup` link from the mail staff trigger when they create an account). Both modes use the same token and the same endpoint.
 
 ## Key elements
-- **Named script block**: a plain `<script>` exports `name: 'PasswordResetConfirmPage'`, because `<script setup>` cannot declare a component name.
-- **`mode` prop** (`'reset' | 'setup'`, default `'reset'`): selects the submit label and whether the Terms box is always shown.
-- **`termsRequired` / `showTerms`**: `showTerms` is true in `setup` mode, or in `reset` mode once the API has rejected with a 422 naming `termsAccepted` (detected by `namesTerms`).
-- **Form and validation**: uses `useStructureFormValidation` with a zod schema.
-  - `token`: required.
-  - `password`: `usersPasswordSchema`.
-  - `passwordConfirm`: `resetPasswordConfirmSchema`.
-  - A `.refine` checks that the two password fields match.
-  - A second `.refine` requires `termsAccepted` only while the Terms box is shown.
-  - The token is prefilled with `readLinkToken(route)`.
-  - Errors are revalidated when the locale changes. Invalid input shows a `generic.fix-errors` toast.
-- **`useLinkTokenCleanup(route, router)`**: removes the token from the URL (for example a `#token=` fragment) so it does not leak into analytics or history.
-- **Breach check**: a `watch` on `form.password` calls `checkPasswordBreach`. When `passwordBreached` is true, a warning `v-alert` is shown.
-- **`useBlockingError`**: holds an in-place error (`confirmError`) for failures the server does not tie to a field, such as a spent or unknown token. It is rendered with `InlineErrorAlert` in the `after-submit` slot.
-- **`submitForm`**:
-  1. Clears the blocking error.
-  2. Calls `confirmPasswordReset(token, password, passwordConfirm, showTerms ? true : undefined)`.
-  3. On success, adds a toast and pushes `Login`.
-  4. On failure, sets `termsRequired` if the error names terms, then calls `applyServerErrors`. Unmapped errors go to `reportConfirmError`.
-- **Template**: a `FormCard` containing token, password and confirm-password text fields, `PasswordStrengthMeter`, the breach alert, and a conditional `TermsAcceptanceCheckbox`.
+- **`mode` prop** (`'reset' | 'setup'`, default `'reset'`): sets the submit label. It also decides whether the Terms box is always shown (`setup`) or only on demand (`reset`).
+- **`PasswordResetConfirmForm`**: form state with `token`, `password`, `passwordConfirm` and `termsAccepted`.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): provides the form state, errors, `handleSubmit` and `applyServerErrors`. Its zod schema combines:
+  - a required token;
+  - `usersPasswordSchema`;
+  - `resetPasswordConfirmSchema`;
+  - a `.refine` that the two passwords match;
+  - a `.refine` that Terms are accepted, applied only while the Terms box is shown.
+- **`termsRequired` / `showTerms`**: `termsRequired` is set when an API rejection names `termsAccepted`. `showTerms` is true in `setup` mode or once `termsRequired` is set. The `true` tick is sent to `confirmPasswordReset` only when the box is shown.
+- **`namedFields(error)`**: extracts the field names from an API error body.
+- **`linkIsDead`**: set when the API answers 422 with no named field. The form then offers a "Forgot password?" option for a new link.
+- **`submitForm`**: clears the previous errors and calls `confirmPasswordReset`. On success it shows a toast and pushes to the `Login` route, unless the route changed while the request was pending. On failure it applies server errors to the fields, and any error that maps to no field goes to `reportConfirmError`.
+- **Breach check**: a `watch` on `form.password` calls `checkPasswordBreach`. When `passwordBreached` is true, the template shows a warning alert.
+- **`useBlockingError`**: holds the in-place error (`confirmError`, `confirmErrorType`) that is shown in `InlineErrorAlert`.
+- **`useLinkTokenCleanup`** / **`readLinkToken`**: the token is prefilled from the link and removed from the URL. A newer link pasted over the page replaces the token and clears the errors.
+- **Template**: a `FormCard` containing the token, password and confirm fields, `PasswordStrengthMeter`, the breach alert, the optional `TermsAcceptanceCheckbox`, and an `#after-submit` slot with `InlineErrorAlert`.
 
 ## Relationships
-- `src/modules/account/stores/auth.ts`: supplies `confirmPasswordReset`, the only API action this page calls.
-- `src/modules/account/schemas.ts`: provides `resetPasswordConfirmSchema` for the confirm field.
-- `src/modules/account/composables/use-password-breach-check.ts`: provides `usePasswordBreachCheck`, an advisory breach flag and a debounced `check`.
-- `src/modules/account/components/PasswordStrengthMeter.vue`: shows strength feedback for the password field.
-- `src/modules/account/components/TermsAcceptanceCheckbox.vue`: the Terms box, bound to the form's `termsAccepted` field and shown conditionally.
-- `src/modules/account/tests/password-reset-confirm-view.spec.ts` and `src/modules/account/tests/password-breach-hint.spec.ts`: tests covering this view and the breach hint.
-- `src/infrastructure/utils/logger.ts` and `src/modules/account/views/TwoFactorChallenge.vue` are graph neighbors, but this file shows no direct use of either.
+- `../stores/auth.ts`: `useAccountAuthStore().confirmPasswordReset` performs the reset call.
+- `../schemas.ts`: supplies `resetPasswordConfirmSchema` for the confirm field.
+- `../composables/use-password-breach-check.ts`: supplies `usePasswordBreachCheck`, which is advisory only and debounced.
+- `../components/PasswordStrengthMeter.vue`: renders strength feedback for the new password.
+- `../components/TermsAcceptanceCheckbox.vue`: the Terms checkbox, bound to `form.termsAccepted`.
+- `@/modules/users` (`usersPasswordSchema`): supplies the password rules.
+- Shared infrastructure: `FormCard`, `InlineErrorAlert`, `fieldErrorProps`, `useBlockingError`, `isAnswered`, the link-token utilities and `routerLinkI18n`.
+- Tests: `tests/password-reset-confirm-view.spec.ts` covers the view, and `tests/password-breach-hint.spec.ts` covers the breach hint.
 
 ## Notes
-- The breach check never blocks submission. The server re-checks regardless.
-- The Terms tick is sent only when the box is shown. Otherwise `undefined` is passed.
-- `router.push` is followed by `.then(() => undefined)` because its `NavigationFailure | undefined` result does not fit the submit handler's `Promise<void>`. A failed navigation is left to the router's own error handling.
-- The page does not use `LinkTokenConfirmCard`, because it needs a multi-field form, a cross-field rule and server field errors.
-- Test hooks: `data-test` attributes `password-breach-warning`, `password-reset-terms-accepted` and `password-reset-confirm-error`.
+- The file has two script blocks. The plain one only sets the component `name` (`PasswordResetConfirmPage`), because `<script setup>` cannot declare one.
+- The breach check never blocks submit. The password-set paths are checked again server-side regardless.
+- `submitForm` ignores a failed response if `form.token` no longer matches the token that was sent. A newer pasted link therefore does not inherit the old link's refusal.
+- The page is deliberately not built on `LinkTokenConfirmCard`, because it is a multi-field form with a cross-field rule and server field errors.
+- The `.then(() => undefined)` after `router.push` exists so the handler's type is `Promise<void>`. A failed navigation is left to the router's `onError`.

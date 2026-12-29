@@ -1,46 +1,41 @@
 ---
 source: src/modules/users/components/UserAccessDialog.vue
 source_sha256: d6b006e7c3b89c87036b4ecbe886385f1ba29752699c85787fe9e09778e124cd
-context_sha256: 80098251eddc82a42d665db51563fc92c34d04c4f2ae91f513e5a459a9c420cc
-generated_at: 2026-12-14T11:11:49.346940+00:00
+context_sha256: 323492e5bf6ea28d34ba4c5c70c2bcb7957cd98350c6dbd250dfca2f81e29aa9
+generated_at: 2026-12-29T06:10:01.744003+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/components/UserAccessDialog.vue
 
 ## Purpose
-A role and active-status editor for an admin acting on a user's account (their own included). It offers a role select and an active toggle, followed by a confirm step. The confirm step names the target user and warns about deactivation, which logs the user out everywhere. That warning is stronger when the target is the signed-in admin. It is a plain `v-model` component. `useUserAccessDialog()` turns it into an awaitable request.
+A dialog for an admin to change another user's (or their own) role and active status. It has a role select and an active switch. A confirm step follows, which names the target user and warns about deactivation, which logs the user out everywhere. The same component serves two entry points. The users list and the detail page open it with the picker step. `UserEdit.vue` has already collected the values in its own form, so it opens the dialog with `options.skipPicker: true` to show only the confirm step.
 
 ## Key elements
 - **Props**: `target` (`UserAccessDialogTarget`) and `options` (`UserAccessDialogRequestOptions`). Both are `undefined` while the dialog is closed.
-- **Model**: `v-model` boolean `isOpen`, required.
-- **Emits**: `confirm` with a `UserAccessDialogResult`, and `cancel`.
-- **State**: `selectedRole`, `selectedActive` and `step` (`'pick'` or `'confirm'`).
-- **Seeding watcher**: When the dialog opens, it seeds role and active from `options.chosenRole`/`chosenActive`, falling back to the target's values. It starts on `confirm` if `options.skipPicker` is set, otherwise on `pick`. It does not run on mount.
-- **Permission computeds**:
-  - `canPickRole` requires `actions.assignRole` (default true) and at least one grantable role.
-  - `canPickActive` uses `actions.deactivate` while the target is active and `actions.activate` while it is not.
-- **Change computeds**: `roleChanged`, `activeChanged`, `hasChanges`, `isDeactivating` and `isSelf`. `isSelf` compares the target's id with the session viewer's id.
-- **`summaryLines`**: One line per changed field, in a fixed order (role, then active state).
-- **`goToConfirm`**: Moves to the confirm step, and does nothing if there are no changes.
-- **`handleConfirm`**: Emits only the fields that differ from the loaded values. An empty role string becomes `null`; unchanged fields are `undefined`.
-- **`handleCancel`**: Closes the dialog and emits `cancel`.
-- **Template**: A `DialogShell` with `DIALOG_MAX_WIDTH.form`.
-  - The pick step has the select, the switch, Cancel and Continue. Continue is disabled without changes.
-  - The confirm step has the summary list, a self-deactivation warning alert, Back (hidden when `skipPicker` is set), Cancel and Confirm. Confirm is red (`error`) when deactivating.
-  - `data-test` attributes are set on the elements for tests.
+- **`v-model`** (`isOpen`, required boolean): open state, via `defineModel`.
+- **Emits**: `confirm` (carries a `UserAccessDialogResult`) and `cancel`.
+- **`step`**: `'pick'` or `'confirm'`. A `watch` on `isOpen` re-seeds `selectedRole`, `selectedActive` and `step` each time the dialog opens. It seeds from `options.chosenRole` / `chosenActive`, then falls back to the target's values.
+- **`canPickRole`**: the target's `actions.assignRole` is allowed (default `true`) and `grantableRoles()` is non-empty.
+- **`canPickActive`**: uses `actions.deactivate` while the target is active and `actions.activate` while it is not.
+- **`roleChanged` / `activeChanged` / `hasChanges`**: compare the on-screen values with the target's loaded values. "Continue" is disabled without changes.
+- **`isDeactivating`**: the active flag changed and is now false. It turns the confirm button red (`error`).
+- **`isSelf`**: the target id matches `session.viewer?.id`. Together with `isDeactivating` it shows a self-deactivation warning alert.
+- **`summaryLines`**: one i18n line per changed field, in a fixed order (role, then active state).
+- **`goToConfirm`, `handleConfirm`, `handleCancel`**: step transition, emit of the result, and close with a cancel emit.
+- **Template**: a `DialogShell` with `DIALOG_MAX_WIDTH.form`, `data-test="user-access-dialog"`, and a `v-card` rendered only when `target` is set. The picker uses `v-select` and `v-switch`. The back button appears only when `skipPicker` is not set.
 
 ## Relationships
-- `src/modules/users/composables/use-user-access-dialog.ts`: Supplies the target, options and result types. It wires `confirm` and `cancel` to the promise it returns to callers.
-- `src/modules/users/composables/use-role-options.ts`: `useRoleOptions()` provides `grantableRoles()` and `roleOptions()` for the select.
-- `src/modules/users/views/UserEdit.vue`: Opens the dialog with `skipPicker: true`, so only the confirm step runs on values already chosen in its form.
-- `src/modules/users/views/UsersList.vue` and `src/modules/users/views/UserTarget.vue`: Open it with `skipPicker` unset. The list row action and the detail page's own action let the admin choose values here.
-- Tests: `src/modules/users/tests/user-access-dialog.spec.ts`, `src/modules/users/tests/user-edit-view.spec.ts` and `src/modules/users/tests/user-target-view.spec.ts` exercise it directly or through the views.
-- `src/modules/users/index.ts`: Not used in the file's code, so no interaction is visible from this file.
+- `composables/use-role-options.ts`: supplies `grantableRoles()` and `roleOptions(target.role)` for the select.
+- `composables/use-user-access-dialog.ts`: defines the `UserAccessDialogTarget`, `UserAccessDialogRequestOptions` and `UserAccessDialogResult` types. Its `useUserAccessDialog()` turns this `v-model` component into an awaitable request by wiring `confirm` and `cancel` to a promise.
+- `views/UsersList.vue`, `views/UserTarget.vue`, `views/UserEdit.vue`: the callers. `UserEdit.vue` uses `skipPicker`.
+- `index.ts`: the users module entry point, listed as a graph neighbor.
+- Tests: `tests/user-access-dialog.spec.ts` covers the dialog directly. The `user-edit-view`, `user-target-view` and `users-list-view` specs cover the views that use it.
+- Uses `DialogShell` and `DIALOG_MAX_WIDTH` from `@/ui/organisms`, and `useSessionStore` from `@/infrastructure/session.ts`.
 
 ## Notes
-- One instance is reused across rows, which is why re-seeding happens on open rather than on mount.
-- Only changed fields are emitted. This avoids calling the role endpoint with the role the account already holds, which returns a 409 `USER_ROLE_ALREADY_ASSIGNED`.
-- The active permissions are the ban key, not the edit key.
-- The `skipPicker` flow starts on the confirm step with no Back button.
-- The file also imports the session store (for the viewer id) and `DialogShell` (the dialog wrapper that supplies `titleId`).
+- `handleConfirm` emits only the fields that differ from the loaded values. This avoids calling the role endpoint with the role the account already holds, which would return a 409 `USER_ROLE_ALREADY_ASSIGNED`.
+- The select's empty-string "none" option is converted to `null` in the emitted `role`. An unchanged field is emitted as `undefined`.
+- The `watch` fires only when the dialog opens, not on mount. One instance is reused across every list row.
+- `canPickActive` depends on the ban-related actions (`activate`/`deactivate`), not on the edit permission.
+- `goToConfirm` has an explicit no-change guard, which covers a keyboard submit that bypasses the disabled button.

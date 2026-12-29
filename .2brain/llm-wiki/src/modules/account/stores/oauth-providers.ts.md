@@ -1,30 +1,33 @@
 ---
 source: src/modules/account/stores/oauth-providers.ts
-source_sha256: 14dd07e718be2f3db91c528a7575d20d3535245d5ed2afdcecc54dea9ffbe56d
+source_sha256: 6a0633182d0a660998e56289f7db2e9d98635522d2d9efaf94969567722844c5
 context_sha256: ceb1b0ab52df55f0c3fc960235a1e8a8f79a2eaa3523e6f71adba3423dec04f8
-generated_at: 2026-12-14T10:15:15.356560+00:00
+generated_at: 2026-12-29T05:59:27.404267+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/oauth-providers.ts
 
 ## Purpose
-Pinia store holding the list of enabled OAuth providers for this deployment, plus pure helpers for rendering one login button per provider. The list is a deployment fact rather than per-visitor state, so it is fetched once and reused instead of refetched on every mount.
+Pinia store (Composition API) holding the list of enabled OAuth providers, plus pure helpers for rendering login buttons. The list is a deployment-wide fact rather than per-visitor state, so it is fetched once and cached instead of refetched on every mount.
 
 ## Key elements
-- `useAccountOAuthProvidersStore` — Pinia store (`'account-oauth-providers'`, Composition API). Exposes `providers` (`string[]`, empty until loaded), `loading`, and `fetchProviders`.
-- `fetchProviders()` — loads the provider list once via `loadConfig()` and reads `config.oauthProviders`. Once `loaded` is true, later calls resolve immediately with the cached list. Goes through the toolkit's `fetchAny` (from `useStructureRestApi`, with `resourceKey: 'account-oauth-providers'` and the shared `queryClient`).
-- `oauthStartUrl(provider, { continueTo?, locale? })` — builds the backend start-login URL: `<axios baseURL>/account/oauth/<provider>` plus an optional `?continue=…&locale=…`. Empty or undefined options are dropped.
-- `providerLabel(provider)` — display name: an override from `PROVIDER_LABELS` (currently only `github` → `GitHub`), otherwise the key with its first letter capitalized.
-- `OAUTH_CALLBACK_ERRORS` — the closed set of `?error=` codes the backend's OAuth callback redirects with, taken from `REDIRECT_QUERY_ENUMS.completeOAuthLogin.error` in `@api/routes`.
+- `OAUTH_CALLBACK_ERRORS` – the closed set of `?error=` codes the backend's OAuth callback redirects with, read from the contract (`REDIRECT_QUERY_ENUMS.completeOAuthLogin.error`). It is exported here so components don't import the contract tables directly.
+- `providerLabel(provider)` – returns the display name. It uses an override from `PROVIDER_LABELS` (currently only `github` → `GitHub`) and otherwise capitalizes the registry key.
+- `oauthStartUrl(provider, { continueTo?, locale? })` – builds the backend start-login URL as `<axios baseURL>/account/oauth/<provider>[?continue=…&locale=…]`. Empty or undefined options are dropped from the query.
+- `useAccountOAuthProvidersStore` – store id `account-oauth-providers`. It exposes:
+  - `providers` – a ref of provider names, empty until loaded.
+  - `loading` – the loading flag from `useStructureRestApi`.
+  - `fetchProviders()` – loads the list once. After a successful load, later calls resolve with the cached list.
 
 ## Relationships
-- Imports `StartOAuthLoginParams` from `@types` and `REDIRECT_QUERY_ENUMS` from `@api/routes`, plus the shared `queryClient`.
-- Of the listed neighbors, `OAuthButtons.vue`, `ProfileConnectedAccounts.vue`, `OAuthCallback.vue`, `index.ts` and `oauth.spec.ts` sit in the same module, but this file doesn't show how each uses it. `OAuthCallback.vue` is the natural place for `OAUTH_CALLBACK_ERRORS`, since the doc says a view must not import the contract tables itself.
+- `OAuthButtons.vue`, `ProfileConnectedAccounts.vue` and `OAuthCallback.vue` are the likely consumers of the store and helpers. The file's own docs name `Login.vue`/`Signup.vue` as the button renderers. The file shows no direct link to those three, so check them for the actual imports.
+- `src/modules/account/index.ts` and `tests/oauth.spec.ts` sit in the same module. The file shows no direct interaction with either.
+- Depends on `loadConfig` (`@/infrastructure/config.ts`) as the source of `config.oauthProviders`. It uses the axios `instance` for `baseURL`, `queryClient` and `useStructureRestApi` from `@guebbit/vue-toolkit`, and the `StartOAuthLoginParams` type and `REDIRECT_QUERY_ENUMS` from the API contract.
 
 ## Notes
-- Failures in `fetchProviders` are swallowed (no toast) and resolve with the current `providers`. `loaded` stays `false`, so the next mount retries instead of caching a transient failure as "no providers". An empty list renders no buttons.
-- If `loadConfig()` returns a falsy value, the store likewise stays unloaded and returns the current `providers`.
-- `oauthStartUrl` builds the query by hand. It must be a real top-level browser navigation, not an API call. The params object is typed `satisfies StartOAuthLoginParams`, so a renamed param breaks the build.
-- The base URL comes from `instance.defaults.baseURL`, not `import.meta.env`, so it follows the e2e runner's runtime `__APP_CONFIG` override.
-- `continueTo` is expected to be a same-origin path. The doc says the check is `isSameOriginPath` in `src/infrastructure/utils/same-origin-path.ts`, but this file does not perform it.
+- `oauthStartUrl` builds the URL by hand because the login needs a real top-level browser navigation, not an API call or a `RouterLink`. The `satisfies StartOAuthLoginParams` check means a renamed contract param breaks the build.
+- The URL prefix comes from `instance.defaults.baseURL`, not `import.meta.env`, so it follows the runtime `__APP_CONFIG` override used by the e2e shard runner.
+- `fetchProviders` swallows errors and shows no toast. It also leaves `loaded` false when the config read fails or returns nothing, so the next mount retries instead of caching "no providers".
+- An empty list means no provider is configured, and the UI should render no buttons.
+- `continueTo` is expected to be a same-origin path. The validation lives in `isSameOriginPath` (`infrastructure/utils/same-origin-path.ts`), not in this file.

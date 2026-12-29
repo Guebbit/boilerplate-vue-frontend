@@ -1,27 +1,28 @@
 ---
 source: tests/support/unit/fixtures-notes.ts
 source_sha256: ef4201fc10a250cb2e6f4a490b32796b3fd0d1d05ec9e5bbed93f71ac94692d5
-context_sha256: 9a1c5b90d2cff339cf498d898f4dabb26a5e034399ac40a391fddebf3a06a3e3
-generated_at: 2026-12-14T12:03:57.839170+00:00
+context_sha256: 0b1ed330c7e83e218c95f110c80e339a5077b7ab96fcefa60dd2701af9df4b95
+generated_at: 2026-12-29T06:19:19.072212+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/fixtures-notes.ts
 
 ## Purpose
-Typed test-data factory for the `notes` module's contract entity. It gives unit specs a valid `Note` (as `GET /notes/{id}` returns it) and validates the result against the generated API schema. A spec that overrides a field with a value the contract refuses therefore fails at the factory. The file is marked `// requires-module: notes` and is deleted along with the module.
+Typed test-fixture factory for the `notes` module's contract entity. It builds valid `Note` objects for unit specs and validates them against the generated API schema, so an override the contract rejects fails inside the factory instead of in the spec. The file is marked `// requires-module: notes` and is deleted along with the module.
 
 ## Key elements
-- `aNote(overrides?: Partial<Note>): Note` is the only export. It builds a note from defaults and spreads `overrides` over them.
+- `aNote(overrides?: Partial<Note>): Note`: returns a complete note shaped like a `GET /notes/{id}` response.
   - Defaults: `id: 'ex-1'`, `title: 'A title'`, `body: 'A body'`, `status: 'draft'`, `userId: 'u-1'`, `createdAt: '2026-01-01T00:00:00.000Z'`.
-  - `actions` defaults to `publish`, `archive`, `unarchive`, `update` and `delete` all `false`.
-  - It calls `contractBody<Note>(GetNoteByIdResponse, …)` to do the validation.
+  - `actions` defaults to all `false` (`publish`, `archive`, `unarchive`, `update`, `delete`).
+  - Fields in `overrides` are spread last, so they replace the defaults.
 
 ## Relationships
-- Uses `contractBody` from `tests/support/unit/orval-fixture-schema.ts` to parse the object against the schema.
-- Uses `GetNoteByIdResponse` from `@api/schemas` (the generated schema) and the `Note` type from `@types`.
-- Consumed by the notes specs `note-status-actions.spec.ts`, `provided.spec.ts`, `store.spec.ts` and `use-note-transition.spec.ts`. It is also consumed by `tests/unit/app/forget-viewer-queries.spec.ts`.
+- Calls `contractBody` from `./orval-fixture-schema.ts` with the `GetNoteByIdResponse` schema (from `@api/schemas`). That call does the validation.
+- Uses the `Note` type from `@types`.
+- The notes specs import it as their fixture source: `note-edit-unsaved`, `note-status-actions`, `notes-list-view`, `provided`, `store` and `use-note-transition` under `src/modules/notes/tests/`.
+- `tests/unit/app/forget-viewer-queries.spec.ts` also depends on it.
 
 ## Notes
-- Parsing is only a check. The factory returns the original merged object, not the parsed output, so schema transforms or coercions are not applied to it.
-- Because the defaults are validated, changes to the generated schema's required fields can break every spec that calls `aNote`.
+- `contractBody` parses the value against the schema, but the factory returns the original object, not the parsed result. Any schema transforms or coercions therefore don't show up in what specs receive.
+- Partial `actions` overrides replace the whole `actions` object, because the spread is shallow. Pass all five flags if you override it.

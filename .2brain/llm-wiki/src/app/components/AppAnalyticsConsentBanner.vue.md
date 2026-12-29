@@ -1,31 +1,43 @@
 ---
 source: src/app/components/AppAnalyticsConsentBanner.vue
-source_sha256: b4a3faf4f83d39c7994aa616840b4da714fcb6e8e404bd8b19b966a6c4845868
+source_sha256: 5ecb853174baef75b5c4cec899fa1c3731b1fa0da984e96fdf83d9de17b89335
 context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-19T06:07:45.631908+00:00
+generated_at: 2026-12-29T05:49:16.769853+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppAnalyticsConsentBanner.vue
 
 ## Purpose
-A guest analytics-consent banner pinned to the bottom of the viewport. It appears while the consent choice is `unknown`, or after the footer's "privacy choices" link reopens it, and only when Umami or Faro is configured. A single answer covers all analytics, so the text names usage statistics always, and crash reports and page speed when Faro is configured.
+A Vue single-file component that renders the analytics-consent banner, pinned to the bottom edge of the viewport. It appears only when analytics consent is enabled (Umami or Faro configured). It either asks for consent or tells the user their browser still says yes while their account says no. One answer covers usage statistics and, when Faro is configured, crash reports.
 
 ## Key elements
-- `<script setup>`:
-  - `t` from `useI18n()` supplies all banner text.
-  - `consent = useAnalyticsConsentStore()` is read directly, without `storeToRefs`. Only `promptOpen` is read.
-- Root `div` is shown with `v-if="isAnalyticsConsentEnabled() && consent.promptOpen"`. It uses fixed bottom positioning (`fixed inset-x-0 bottom-0 z-banner`) with `bg-surface elevation-8`.
-- `v-alert` (info, tonal, compact, tile) has `role="region"` and an `aria-label` from `analytics-consent.banner-label`. Its content:
-  - `analytics-consent.message`
-  - `analytics-consent.usage`, always shown
-  - `analytics-consent.crash-reports`, shown only when `readFaroConfig() !== undefined`
-- Decline and Accept buttons sit in the alert's `#append` slot. They call `consent.deny()` and `consent.grant()`. They carry `data-test` attributes: `analytics-consent-decline`, `analytics-consent-accept`, and `analytics-consent-banner` on the alert.
+- **`consent` (`useAnalyticsConsentStore()`)**: its `promptOpen` and `disagreementOpen` flags decide whether the banner shows and which variant it renders. It also supplies `accountRead` and the actions `grant()`, `deny()`, `denyBrowserToo()` and `keepBrowserYes()`.
+- **Template visibility**: the root `div` renders only if `isAnalyticsConsentEnabled() && (consent.promptOpen || consent.disagreementOpen)`.
+- **Prompt variant** (`promptOpen`):
+  - Shows `analytics-consent.message`.
+  - Adds `account-scope` when `consent.accountRead` is set.
+  - Always adds `usage`.
+  - Adds `crash-reports` when `readFaroConfig() !== undefined`.
+  - Offers Decline (`deny()`) and Accept (`grant()`) buttons.
+- **Disagreement variant**: shows `account-says-no` in a span with the id `lineId`. Offers "deny browser" (`denyBrowserToo()`) and "leave browser" (`keepBrowserYes()`) buttons.
+- **`buttonSize`** (`useTouchFriendlySize()`): the size for both buttons, touch-sized on phones and `small` with a mouse.
+- **`banner` ref and `bannerObserver`**: a `ResizeObserver` publishes the banner's height as the CSS variable `--consent-reserve` on `document.documentElement`.
+- **`releaseRoom()`**: disconnects the observer and removes `--consent-reserve`. It runs when the `banner` element disappears and in `onBeforeUnmount`.
+- **`text` ref and `lineId` (`useId()`)**: `text` is the scrollable, focusable text box. In the disagreement variant `aria-describedby` points it at `lineId`.
+- **Focus watcher**: when `promptOpen` turns false while `disagreementOpen` is true, and focus was inside the banner, the focus moves to the text box on `nextTick`. This keeps focus from being lost to `<body>` when the pressed button is removed.
 
 ## Relationships
-This file has no graph neighbors. It imports `useAnalyticsConsentStore`, `isAnalyticsConsentEnabled` and `readFaroConfig` from infrastructure modules, but none of those are tracked as dependency-graph relationships here. Per the file's comment, the http layer's `onRequest` interceptor reads the consent store to decide whether anonymous requests carry the `Analytics-Consent` header. The footer's "privacy choices" link, which reopens the banner, is outside this file and is mentioned only in comments.
+- `@/infrastructure/analytics-consent.ts`: provides `useAnalyticsConsentStore` and `isAnalyticsConsentEnabled`. The store holds the answer, which the http layer reads for the `Analytics-Consent` header.
+- `@/infrastructure/observability/config.ts`: `readFaroConfig` decides whether the crash-report sentence is shown.
+- `@/ui/composables/use-touch-friendly-size.ts`: supplies the button size.
+- `vue-i18n`: all text comes from `analytics-consent.*` keys.
+- `main.css`: uses `--consent-reserve` to keep scroll, focus and the phone drawer's list clear of the banner.
+- The footer's "privacy choices" link reopens the banner through the store.
 
 ## Notes
-- The banner is fixed to the bottom edge, not placed in the page flow. A `v-alert` in the flow would slide under the fixed app bar, and the footer link must show the banner wherever the visitor clicked it. The opaque `bg-surface` wrapper keeps the tonal alert readable over scrolling content.
-- Accept and Decline deliberately use the same button style (`tonal`, `small`). A visibly weaker refusal would not be freely given consent (CNIL and EDPB cookie-banner guidance, per the in-file comment).
-- The usage-statistics sentence always shows because the "yes" also reaches the server, whose statistics this page cannot see.
+- The banner is `position: fixed` (`fixed inset-x-0 bottom-0 z-banner`) on an opaque `bg-surface` wrapper. This keeps it from sliding under the fixed app bar and keeps the tonal `v-alert` readable over scrolling content.
+- Both choices use the same `tonal` variant and width on purpose. The source cites CNIL and EDPB guidance that a visibly weaker refusal is not freely given consent.
+- Below `sm`, the choices stack under the text. The text box has `max-h-consent`, scrolls, and has `tabindex="0"` so it can be scrolled by keyboard (WCAG 2.1.1). Reserving room via `--consent-reserve` addresses WCAG 2.4.11.
+- The prompt buttons use `grid-cols-2` at every width. The disagreement buttons use `sm:grid-cols-2` only, because their labels are longer.
+- Auto-focus happens only when a button press changes the question into the disagreement line. A banner that appears on its own does not take focus.

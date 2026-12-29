@@ -1,38 +1,49 @@
 ---
 source: src/modules/api-keys/views/ApiKeysList.vue
-source_sha256: d44eec4dc656d200e59a55823358de0d9c27085dd406b31204aca058aaf2d7d7
-context_sha256: 157b3fa219aa2e718850555181918e75def0b7f8f576b6834be8f2ad964d9f1e
-generated_at: 2026-12-24T23:39:43.867246+00:00
+source_sha256: 6d1e49ef19ebd34ceb17ec6b8ecca0054f50973103b068b18b4300da6fbab2c7
+context_sha256: 79805b6caa064eab218fe134f124eef16c454a8911e2d5373e74221d1ead4130
+generated_at: 2026-12-29T06:02:54.765007+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/views/ApiKeysList.vue
 
 ## Purpose
-The page that lists machine-to-machine API credentials. It is a sort-only list with no filter form. It has a page-size selector, a `DataTable`, pagination, a per-row revoke action, and a create button. Revoked keys stay in the list and are shown muted. The status chip shows the server's `status` as returned and is not derived on the client.
+The list page for machine-to-machine API credentials. It shows a sortable, paginated `DataTable` of keys with a per-row revoke action and a create button. It has no filter form. `ListApiKeysParams` takes only `page`/`pageSize` and `sort`, so the header sort is the only criterion. Revoked rows stay in the list, and the status chip shows the server's `status` without deriving it locally.
 
 ## Key elements
-- **Named script block**: declares `name: 'ApiKeysListPage'` for devtools and `<KeepAlive>`. `<script setup>` can't set a name itself.
-- **`useApiKeysStore()`**: supplies `watchApiKeysSearch` and `revokeCredential`. Reactive state (`filters`, `pageItemList`, `pageCurrent`, `pageSize`, `pageTotal`, `loading`) comes through `storeToRefs`.
-- **`useListUrlState`** (`syncUrl`): keeps `sort`, page and page size in the URL. It runs before the search so the first read uses the link's values.
-- **`tableHeaders`**: computed, localized `CoreDataTableHeader<ApiKey>[]`. Columns are name, owner, publicPrefix, permissions, status, lastUsedAt, createdAt, expiresAt, revokedAt and actions. `owner`, `status` and `actions` are marked `synthetic`.
-- **`search` / `searchError`**: from `watchApiKeysSearch`. A failed request produces a toast through `notifyErrorMessages`. `searchError` switches the table's empty text to "load failed".
-- **`handleSearch`** (`useListSearch`): applies a new sort from the first page, then calls `syncUrl`.
-- **`sortableKeys` / `sortBy`**: `sortFieldsOf(ApiKeySortItem)` limits server sorting to the API's sortable columns. `useServerSort` stores the sort in `filters.sort`.
-- **`statusColor`**: maps `active`, `expired`, `revoked` and `suspended` to theme colors. Its type is `Record<ApiKey['status'], ThemeColor>`.
-- **`rowActionError` and `runConfirmed`**: `useBlockingError` and `useRowActions` implement the confirm, write and toast pipeline. Failures show in an `InlineErrorAlert` above the table, not as a toast.
-- **`handleRevoke(apiKey)`**: asks for confirmation, then calls `revokeCredential(apiKey.id)` and toasts on success. If the user may read the audit log, the dialog also carries a link to the audit trail for that key.
-- **Template**: custom cell slots for each column. The owner cell shows `owner.username` or an "erased" text. Date cells use `formatDate` or `formatDateTime`, and `EMPTY_VALUE` fills missing values. Permissions render as chips. The create button is `v-if="session.can('create', 'ApiKey')"` and links to the `ApiKeyCreate` route.
+- **`<script>` block**: sets the component `name` to `ApiKeysListPage`, because `<script setup>` can't declare one.
+- **`tableHeaders`**: a computed list of localized columns (name, owner, public prefix, permissions, status, last used, created, expires, revoked, actions). The `owner`, `status` and `actions` columns are marked `synthetic`.
+- **`useListUrlState`** (`syncUrl`): keeps `sort`, page and page size in the URL, so a reload or shared link restores the view.
+- **`watchApiKeysSearch`**: returns `search` and `searchError`. Failures raise toasts through `notifyErrorMessages`, and `searchError` drives the table's empty text.
+- **`useListSearch`** (`handleSearch`): applies a new sort from page 1 and then syncs the URL.
+- **`sortableKeys` / `useServerSort`**: `sortableKeys = sortFieldsOf(ApiKeySortItem)` limits sorting to the columns the API supports. `sortBy` is bound to `filters.sort`.
+- **`statusColor`**: maps `active`, `expired`, `revoked` and `suspended` to theme colours. It only styles the chip.
+- **`useBlockingError` / `useRowActions`**: `rowActionError` is shown in an `InlineErrorAlert` above the table, and `runConfirmed` runs the confirm → write → toast flow.
+- **`handleRevoke(apiKey)`**: confirms, then calls `revokeCredential(apiKey.id)`, with a success toast. If the `AuditLog` route exists and `canAccess` allows the viewer, the dialog also links to the audit trail, filtered with `audit-credential = sk_<publicPrefix>`.
+- **Template slots**:
+  - Revoked rows are dimmed with `opacity-muted`.
+  - The owner cell shows `owner.username`, or an "owner erased" text when `owner` is null.
+  - Permissions render as chips.
+  - The status chip carries `data-test="api-key-status"` and `data-status`.
+  - The last-used cell carries `data-test="api-key-last-used"` and `data-used`, and shows `EMPTY_VALUE` when there is no value.
+  - Dates use `formatDate`, and `expiresAt` uses `formatDateTime`.
+- **Toolbar**: a `PageSizeSelect` bound to `pageSize`, and a create button linking to `ApiKeyCreate`, shown only when `session.can('create', 'ApiKey')`.
 
 ## Relationships
-- **`../store`**: the source of the list state, the search watcher and the revoke action.
-- **`../enums`**: `ApiKeySortItem` defines which columns can be sorted on the server.
-- **Shared UI and infrastructure**: `DataTable`, `PageSizeSelect`, `ListPagination`, `InlineErrorAlert`, the `use-list-*`, `use-server-sort`, `use-row-actions` and `use-touch-friendly-size` composables, and the session store, formatters, error and sort utilities.
-- **Routing**: `linkIfRouted`, `canAccess` and `routerLinkI18n` build the optional `AuditLog` link and the `ApiKeyCreate` link.
-- **Tests** in `../tests/`: `api-keys-list-loading.spec.ts`, `api-keys-list-owner.spec.ts`, `api-keys-list-revoke.spec.ts` and `api-keys-list-url.spec.ts` cover loading, owner display, revoke and URL state. They probably rely on the `data-test` hooks (`api-key-owner`, `api-key-status`, `api-key-last-used`, `api-keys-list-row-action-error`).
+- **`../store.ts`** (`useApiKeysStore`): supplies the state (`filters`, `pageItemList`, `isPlaceholder`, `pageCurrent`, `pageSize`, `totalItems`, `loading`) and the actions `watchApiKeysSearch` and `revokeCredential`.
+- **`../enums.ts`** (`ApiKeySortItem`): defines the sortable columns used by `sortFieldsOf`.
+- **Tests** in `../tests/`, each covering one behaviour of this view:
+  - `api-keys-list-after-mint.spec.ts`
+  - `api-keys-list-loading.spec.ts`
+  - `api-keys-list-owner.spec.ts`
+  - `api-keys-list-revoke.spec.ts`
+  - `api-keys-list-url.spec.ts`
+- **Shared UI and infrastructure**: `DataTable`, `ListPagination`, `PageSizeSelect`, `InlineErrorAlert`, the list composables, `useSessionStore`, and the router helpers `linkIfRouted` and `canAccess`.
 
 ## Notes
-- The audit link is shown only when the build registers an `AuditLog` route and the session passes `canAccess` (`read:AuditLog`). Its filter value is `sk_` + `publicPrefix`.
-- The revoke action is gated by each row's own `actions.revoke`. The create button is the exception: it has no row, so it checks the session directly.
-- Search failures toast because they are ambient, while revoke failures block in place. The comments point to `docs/understand/request-flow.md` for the rationale.
-- `ListPagination` and `pageTotal` are imported and destructured here. The pagination markup falls beyond the visible part of the file.
+- The create button follows `session.can('create', 'ApiKey')`, because it has no row to read `actions` from. Revoke follows each row's own `actions.revoke`.
+- If the search failed and the table only holds placeholder data, it shows an empty list and the `generic.load-failed` text. The total is also hidden when the search failed.
+- A failed revoke appears in the in-page alert, not as a toast. Search failures still use toasts.
+- `useListUrlState` is set up before the search so the first request already uses the URL's values.
+- The stored key name is `sk_` followed by the list's `publicPrefix`, which is how the audit link identifies a key.

@@ -1,51 +1,46 @@
 ---
 source: src/modules/users/views/UserCreate.vue
-source_sha256: efaf9bee03b154ef837d1c2f08c7ebbff0351006b556ed1b2536d90b014590a6
+source_sha256: 069ad286bc51ee1b47edca90a3889744ab8cb399ad90770acb10a22e4d86de9e
 context_sha256: a535faff33999d137e054d2f3dbea710de46c77862f0e0f7f8ad7372078a5dc4
-generated_at: 2026-12-14T11:17:22.212644+00:00
+generated_at: 2026-12-29T06:10:59.935371+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/views/UserCreate.vue
 
 ## Purpose
-Admin-facing "create user" page. It renders a form (email, username, avatar, role, locale, active flag) and creates the user through the users store. There is no password field. The new owner is emailed a link to choose their own credential, and the form shows a note saying so. After a successful create, it navigates to the new user's detail page.
+Admin page for creating a user. It renders a form (email, username, optional avatar, role, locale, active flag) and submits it through the users store. There is no password field. The form tells the visitor that the new owner is emailed a link to choose their own credential. On success it opens the new user's detail page.
 
 ## Key elements
-- **Named script block**: `export default { name: 'UserCreatePage' }` gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare one itself.
-- **`createSchema`**: `usersSchema.pick({ email, username })` extended with optional `role`, `active`, `locale`, and `imageUpload` (`imageUploadSchema`). It is built once.
-- **`useStructureFormValidation<UserCreateForm>`** (from `@guebbit/vue-toolkit`): provides the form state, errors, dirty and submitting flags, `handleSubmit`, and `applyServerErrors`.
-  - `active` starts as `true`, matching the API default for `CreateUserRequest.active`.
-  - Validation re-runs when `locale` changes (`revalidateOn`).
-  - A failed validation shows the `generic.fix-errors` toast.
-  - The `<form>` element is read lazily from the `FormCard` ref.
-- **`useRoleOptions()`**: supplies `grantableRoles` and `roleOptions` for the role select.
-- **`localeOptions`**: computed from `supportedLanguages`, with titles translated from `generic.<code>`.
+- **`<script>` block**: sets the component name to `UserCreatePage`.
+- **`createSchema`**: `usersSchema` picked down to `email` and `username`, extended with optional `role`, `active`, `locale` and `imageUpload` (validated by `imageUploadSchema`).
+- **`useStructureFormValidation`**: provides `form`, `formErrors`, `isDirty`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
+  - `active` starts as `true`, which mirrors the API default.
+  - The form element is read lazily from the `FormCard` ref.
+  - Validation reruns when the locale changes.
+  - Invalid input shows a `generic.fix-errors` toast.
+- **`useRoleOptions()`**: supplies `grantableRoles` and `roleOptions`. The role `v-select` is shown only when `grantableRoles()` is non-empty.
+- **`localeOptions`**: computed from `languageOptionsFor`, with names given in the current UI language.
 - **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before a dirty form is abandoned. `markSaved()` lifts the guard after a successful save.
-- **`useAxiosUploadProgress`**: `trackUpload` wraps the create call and exposes `uploadProgress` for `FormImageUpload`.
-- **`useBlockingError`**: `submitError`, `reportSubmitError`, and `clearSubmitError`, rendered through `InlineErrorAlert` next to the submit button.
+- **`useAxiosUploadProgress`**: `trackUpload` wraps the create call, and `uploadProgress` feeds `FormImageUpload`.
+- **`useBlockingError`** and **`InlineErrorAlert`**: show a failed create inline next to the submit button instead of as a toast.
+- **`usePageGone`**: checks whether the visitor has left the page.
 - **`submitForm`**:
-  1. Clears the previous error.
-  2. Runs `handleSubmit` and calls `createUser` with `email`, `username`, `role`, `active`, `locale`, and `imageUpload`, passing the tracked `requestOptions`.
-  3. On success, calls `markSaved()`, shows the `user-create-page.success-create` toast, and does a fire-and-forget `router.push` to the `UserTarget` route with the new `id`, built with `routerLinkI18n`.
-  4. On failure, calls `applyServerErrors`. Errors that can't be mapped to a field go to `reportSubmitError`.
-- **Template**: a `FormCard` (back link to `UsersList`, loading bound to `isSubmitting`) containing the fields. Each field shows validation errors through `fieldErrorProps` once `showErrors` is true. Fields carry `data-test` attributes: `user-email`, `user-username`, `user-setup-email-note`, `user-role`, `user-locale`, `user-active`, and `user-create-submit-error`.
+  1. Clears any previous submit error.
+  2. Runs `handleSubmit`, which calls `createUser` with `requestOptions` from `trackUpload`.
+  3. On success, calls `markSaved()`, shows a success toast, and pushes the `UserTarget` route with the new id unless the page is gone.
+  4. On error, reports it if the page is gone. Otherwise it calls `applyServerErrors`, falling back to `reportSubmitError` for unmapped errors.
+- **Template**: a `FormCard` (back link to `UsersList`, `lock-fields`) holding the fields, a setup-email note, and the inline error alert. Field errors show only after `showErrors` is true. Inputs carry `data-test` attributes.
 
 ## Relationships
-- **`src/modules/users/store.ts`** (`useUsersStore`): supplies `createUser`. Per the file's header comment, the store decides between multipart (avatar attached) and JSON submission.
-- **`src/modules/users/schemas.ts`**: `usersSchema` is the base for the email and username validation.
-- **`src/modules/users/composables/use-role-options.ts`**: provides the role list and select items. The role select is hidden when `grantableRoles()` is empty.
-- **`src/modules/users/tests/user-create-view.spec.ts`**: the spec for this view.
-- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but this file doesn't import or use it directly.
-- **`src/modules/account/views/TwoFactorChallenge.vue`**: listed as a graph neighbor, but this file has no visible interaction with it.
-- **Other imports**:
-  - `FormCard`, `FormImageUpload`, and `InlineErrorAlert` for the UI.
-  - `useSessionStore` for the leave guard.
-  - `useNotificationsStore` for toasts.
-  - `@/i18n` for `supportedLanguages`.
+- `src/modules/users/store.ts`: `createUser` is the only store action used. Per the file's own comment, the multipart-versus-JSON choice lives in the store.
+- `src/modules/users/schemas.ts`: `usersSchema` supplies the base `email` and `username` validation.
+- `src/modules/users/composables/use-role-options.ts`: supplies the role list and select items.
+- `src/infrastructure/utils/logger.ts`: listed as a graph neighbor, but this file does not use it directly.
+- `src/modules/account/views/TwoFactorChallenge.vue`: listed as a graph neighbor, but this file has no visible interaction with it.
+- `src/modules/users/tests/user-create-view.spec.ts`: the view's spec file.
 
 ## Notes
-- Create failures that can't be mapped to a field block the form inline through `InlineErrorAlert`, not through a toast. Validation failures and success do use toasts.
-- The navigation after a successful create is deliberately not awaited, so a `NavigationFailure` can't turn a completed create into an error toast. Router errors are reported through `router.onError`.
-- `markSaved()` runs before the redirect so the leave guard doesn't block it.
-- There is an ESLint suppression on the `formElement` getter, because TypeScript-ESLint can't fully resolve the `FormCard` instance type.
+- The navigation after a successful create is deliberately not awaited, and the eslint comment says `router.onError` reports navigation failures. A `NavigationFailure` therefore cannot turn a completed create into an error toast.
+- If the page was left while the request was in flight, errors go to `reportSubmitError` rather than to field errors, because the fields no longer exist. The success navigation is also skipped.
+- The `FormCard` template ref has an eslint-disable comment because TypeScript-ESLint cannot resolve the SFC instance type.

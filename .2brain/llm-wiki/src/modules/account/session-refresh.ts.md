@@ -1,43 +1,43 @@
 ---
 source: src/modules/account/session-refresh.ts
-source_sha256: 7da6689f317d9eafd9b781047cafe22d02caf6f712e56372d11f6c9544889687
+source_sha256: f9bc5134cfb5089903ddba247530755c1ffe84282cf8e33813175ad66df29ae9
 context_sha256: 91a71da409d31069b6c200be3a660bb8aff38c9bc93cf840c3ab765409c27f9f
-generated_at: 2026-12-24T23:32:36.463106+00:00
+generated_at: 2026-12-29T05:58:38.974043+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/session-refresh.ts
 
 ## Purpose
-Implements the account module's answer to an HTTP 401 (the `onUnauthorized` hook of the session credential). On a 401 outside the no-refresh auth endpoints, it renews the token once and replays the original request once. When the session has ended, it replays the request once without the dead token, so a public page doesn't show an error to someone who is now a guest. The refresh itself lives in the credential store. This file only decides when to refresh and what to do with the result.
+Implements the account's `SessionCredential.onUnauthorized` handler. It receives every failure that step-up did not handle. On a 401 it renews the token and replays the original request once. On a 403 it also re-reads the account's rules (abilities). Anything it does not replay is rejected. It decides *when* to refresh and what to do with the result. The refresh itself belongs to the credential store.
 
 ## Key elements
-- **`onUnauthorized(error, body)`** (exported): the interceptor handler. It runs these steps in order:
-  1. If the asker has left (`hasAskerLeft`) and a session exists, it rejects immediately.
-  2. On a `SESSION_IDLE` 401, it calls `credential.signalIdle()` and replays as a guest.
-  3. On any other 401, unless the request was already `_refreshed` or matches a no-refresh route:
-     - In `cookie` mode, it ends the session via `endCookieSession`.
-     - If the request was sent under a stale or missing token that differs from the current one, it replays once with `_refreshed: true`. The replay goes out as a guest if the session has since ended.
-     - Otherwise it awaits `credential.refreshToken()`. With no token and no session, it replays as a guest. With no token, no original request, or a departed asker, it rejects. Otherwise it replays the request with the new token.
-  4. On a 403 while `useSessionStore().isAuth`, it fires `credential.reloadAbilities()` (fire-and-forget) unless the failed request was `GET /account`. It then rejects.
-  5. Every remaining path ends in `onResponseReject(error)`.
-- **`NO_REFRESH_ROUTES` / `shouldSkipRefresh(url, method)`**: routes from `ROUTES` flagged `noRefresh` (contract `x-no-refresh`). A 401 on them is a real credential failure, so it is not refreshed.
-- **`isAccountRead`**: detects `GET /account`, the read that carries abilities.
-- **`isIdleRefusal`**: true for a 401 whose first API error code is `ERROR_CODES.SESSION_IDLE`.
-- **`replayAsGuest`**: copies the request config, deletes the `Authorization` header and sets `_refreshed: true`. It re-sends through `instance.request`. If the request is missing, already refreshed, or carried no `Authorization`, it rejects instead.
-- **`endCookieSession`**: in `cookie` mode, calls `signalExpired()` if the store has a session, then rejects.
+- **`onUnauthorized(error, body)`** (exported) is the failure handler. In order, it:
+  1. Rejects a 401 when the session has a token and `hasAskerLeft(originalRequest)` is true, because the asker is gone.
+  2. On an idle refusal, calls `credential.signalIdle()` and replays as a guest.
+  3. On a 401 that is not already `_refreshed` and not an excluded route:
+     - In `cookie` mode, ends the session.
+     - Otherwise handles a late 401 (see Notes).
+     - Otherwise calls `credential.refreshToken()` and replays the request on success.
+  4. On a 403 while `isAuth` is true, and unless the request was `GET /account`, fires `credential.reloadAbilities()`.
+  5. Falls through to `onResponseReject(error)`.
+- **`shouldSkipRefresh(url, method)`** checks the request against `NO_REFRESH_ROUTES` (contract operations marked `x-no-refresh`). A 401 on one of these is a real credential failure, not an expired token.
+- **`isAccountRead(request)`** is true for `GET /account`. It stops a 403 on that read from triggering another read.
+- **`isIdleRefusal(error, body)`** is true for a 401 whose first API error code is `ERROR_CODES.SESSION_IDLE`.
+- **`replayAsGuest(error, originalRequest)`** copies the config, deletes the `Authorization` header, sets `_refreshed: true` and re-sends through `instance`. It rejects instead if there is no request, the request is already `_refreshed`, or it carried no `Authorization`.
+- **`endCookieSession(error)`** calls `credential.signalExpired()` if a session exists, then rejects.
 
 ## Relationships
-- **`src/modules/account/stores/credential.ts`**: the main dependency, used through `useCredentialStore()`:
-  - `hasSession`, `mode` and `accessToken` are read.
-  - `refreshToken()`, `signalIdle()`, `signalExpired()` and `reloadAbilities()` are called.
-  - The store owns the single-flight, epoch-guarded refresh and the "session expired/ended" notices.
-- **`src/modules/account/module.ts`**: not imported here. By the file's own doc, `onUnauthorized` is the account's 401 hook, so the module presumably registers it. That wiring is not visible in this file.
-- **Infrastructure**: replays go through `instance` (HTTP client). Rejections go through `onResponseReject`, and `hasAskerLeft` comes from the same interceptors module. `getFirstApiError` reads error codes, `toPathname` normalizes URLs, and `useSessionStore().isAuth` gates the 403 handling. `ROUTES` and `ERROR_CODES` come from `@api`.
+- **`./stores/credential.ts`** supplies `useCredentialStore()`. This file uses `hasSession`, `mode`, `accessToken`, `refreshToken()`, `signalIdle()`, `signalExpired()` and `reloadAbilities()`. The store owns single-flight refresh, the epoch guard and ending the session on a definitive refresh 401/403. It also owns the "session expired" and "ended for inactivity" notices.
+- **`src/modules/account/module.ts`** is a graph neighbor. The file's header says this handler is the account's `SessionCredential.onUnauthorized`, but nothing in this file shows how the module wires it up.
+- **HTTP infrastructure** supplies `instance` for replays, plus `onResponseReject`, `hasAskerLeft`, `getFirstApiError`, `toPathname` and the request config types. `useSessionStore().isAuth` gates the 403 re-read.
 
 ## Notes
-- `_refreshed` is the loop guard. It prevents a second refresh or replay, but it does not block the separate `_steppedUp` step-up flow, so a request can be refreshed once and stepped up once.
-- A refresh that fails in passing (network or 5xx) keeps the session, so the request is not replayed. A definitive 401/403 from the refresh endpoint ends the session, and the request is replayed as a guest.
-- In `cookie` mode there is no refresh (`POST /account/refresh` is a 404), and 401s are never replayed.
-- The guest replay exists because the backend rejects a bad bearer even on public pages (RFC 6750 §3.1).
-- The `hasSession` condition on the first check keeps a guest replay of an already-ended session from being treated as the next person's request.
+- `_refreshed` is the loop guard. It stops a refresh or replay on a 401 from the refresh call itself or from an already-replayed request. It does not block step-up, which has its own `_steppedUp` guard. A request can be refreshed once and stepped up once.
+- Late-401 check: if the `Authorization` header sent differs from `Bearer ${accessToken}` (or no header was sent but a token exists now), the token was already replaced or ended. The request is replayed with `_refreshed` set and no new refresh. If the session has ended, it is replayed as a guest. A tokenless request with no token set yet still joins the shared refresh.
+- After `refreshToken()`:
+  - No token and no session: replay as a guest.
+  - No token but the session remains (for example a network error or 5xx): reject, with no replay.
+  - A token but the asker has left: reject.
+- Guest replays exist because the backend refuses a bad bearer even on public pages (RFC 6750 §3.1). Without the replay, a product page would show an error to a user who is now a guest.
+- `reloadAbilities()` is called with `void` and a lint suppression. The code comment says it never rejects.

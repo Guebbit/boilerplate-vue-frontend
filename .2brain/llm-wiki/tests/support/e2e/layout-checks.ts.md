@@ -1,41 +1,47 @@
 ---
 source: tests/support/e2e/layout-checks.ts
-source_sha256: 7652c98da4cb7193515b9933d36f375b83f6be3cd33f996afed2a8f809398705
+source_sha256: e8ba3e08bb95b30a6e3166921a3caf6f3f2ebedc99c45f058a70f0553143aaeb
 context_sha256: e2bee0a905727aedcbdd00100389b39da9dc3f282e8c5210a0ecb7cdc5ff5ba9
-generated_at: 2026-12-14T11:58:24.742016+00:00
+generated_at: 2026-12-29T06:17:25.851440+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/layout-checks.ts
 
 ## Purpose
-Cypress support module that runs responsive-layout checks on a page at each size of the viewport matrix. It catches what a phone, tablet or short screen does to a page that looked fine on desktop. It runs inside the a11y sweep. Because Vuetify sets `html { overflow-x: hidden }`, a too-wide element is clipped rather than scrolled to, so the checks read element geometry and name the element that escapes. They don't wait for a scrollbar.
+Cypress support module that runs responsive-layout checks (what a phone, tablet or short screen does to a page that looked fine on desktop). The checks run inside the a11y sweep at each size of the viewport matrix. They work from element geometry instead of waiting for a horizontal scrollbar, because Vuetify sets `html { overflow-x: hidden }`, which clips a too-wide element instead of scrolling to it.
+
+The module is split in two. This file reads the live page synchronously and returns plain data (`collectLayoutFindings`). The page-independent rules live in `scripts/e2e/layout-findings.ts` so Vitest can test them. These rules cover what blocks, how a case accepts a finding, and how a failure reads. Algorithms, thresholds and the false-positive table are documented in `docs/build/layout-sweep.md`.
 
 ## Key elements
-- `cy.checkLayout(label, options)`: custom command (declared in the global `Cypress.Chainable`). It runs the layout checks on the current page, records every finding to `reports/a11y/<spec>.layout.json`, and fails on the blocking ones.
-- `cy.checkFocusWalk(label, options)`: custom command. It walks the first Tab stops. It fails if a focused element is fully hidden by a fixed or sticky box (WCAG 2.4.11) or shows no focus indicator. Findings go to the same layout report.
-- `cy.checkTargetComfort(label)`: custom command. It runs axe's `target-size` rule at the 44 px comfort tier, using the WCAG 2.5.8 spacing allowance. It is not WCAG 2.5.5.
-- `CheckLayoutOptions`: `viewport`, optional `checks`, `mode`, `allow` and `narrow`. `narrow` adds the input-font and scroll-x checks and is meant for widths below 600 px.
-- `CheckFocusWalkOptions`: `viewport` and optional `allow`.
-- `describeElement(element)`: exported. It builds a stable, source-findable path to an element. It uses the id unless Vuetify generated it, else the nearest `data-test`, else the nearest landmark, then up to three `tag.class[:nth-of-type]` steps.
-- `collectLayoutFindings`: described in the header as the synchronous collector that reads the live page and returns plain data. Its body is past the visible part of the file.
-- Internal helpers:
-  - `boxOf`, `textOf` and `toFinding` turn a hit into a `LayoutFinding` with a rounded rect and text cut to 40 characters.
-  - `inHiddenSubtree`, `isVisuallyHidden`, `countable` and `candidates` filter out elements that are hidden from everyone or only visually hidden (sr-only).
-  - `inScrollContainer` and `findOverflow` implement the overflow check. They find elements past the viewport edge, report only the outermost escaping element, cap the report at 10 named hits plus a "+N more" count, and add a page-level hit if `scrollWidth` exceeds the width.
-- Constants: `TOLERANCE` (1 px), `MAX_NAMED` (10), `TEXT_LENGTH` (40), `CONTROL_SELECTOR`, `WIDGET_ROOT`, `GENERATED_ID` and `NON_TEXT_INPUT`.
+- **Cypress `Chainable` augmentation** (`declare global`) adds three custom commands:
+  - `checkLayout(label, options)` runs the layout checks, records every finding to `reports/a11y/<spec>.layout.json`, and fails on the blocking ones.
+  - `checkFocusWalk(label, options)` walks the first Tab stops. It fails when a focused element is fully hidden by a fixed or sticky box (WCAG 2.4.11) or shows no focus indicator. It records findings to the same report.
+  - `checkTargetComfort(label)` runs axe's `target-size` rule at 44 px with the WCAG 2.5.8 spacing allowance, and fails on its findings.
+- **`CheckLayoutOptions`** has `viewport`, `checks?`, `mode?` (text treatment, default `normal`), `allow?` (per-case allowances) and `narrow?` (also runs the input-font and scroll-x checks, true below 600 px).
+- **`CheckFocusWalkOptions`** has `viewport` and `allow?`.
+- **`describeElement(element)`** (exported) builds a source-findable path. It uses the id unless Vuetify generated it (`GENERATED_ID`). Otherwise it uses the nearest `data-test` or landmark (`main, header, nav, [role=dialog]`), followed by up to three `tag.class[:nth-of-type]` steps.
+- **Constants:** `LAYOUT_REPORT_TASK` (`'recordLayoutFindings'`), `TOLERANCE` (1 px), `MAX_NAMED` (10), `TEXT_LENGTH` (40), `CONTROL_SELECTOR`, `WIDGET_ROOT`, and `NON_TEXT_INPUT`.
+- **Internal helpers:**
+  - `boxOf` and `textOf` extract a rounded box and a truncated label.
+  - `toFinding` converts a `Hit` into a `LayoutFinding`, with severity defaulting to `blocking`.
+  - `inHiddenSubtree`, `isVisuallyHidden`, `countable` and `candidates` filter out elements that are hidden or screen-reader-only (aria-hidden, inert, inactive overlays and drawers, tooltips, 1 px or clipped boxes, and non-rendered tags).
+  - `inScrollContainer` detects ancestors that scroll sideways.
+  - `findOverflow` reports elements past the viewport's right or left edge. It skips fixed elements and anything inside a sideways-scrolling container. Only the topmost escaping element is named, at most 10, with the rest counted as "+N more". If nothing is named but the document is wider than the viewport, it falls back to a page-level finding.
 
 ## Relationships
-- `scripts/e2e/layout-findings.ts`: holds the rules that need no page, so Vitest can test them. They cover what blocks, how a case accepts a finding (`applyAllowances`, `blockingFindings`), and how a failure reads (`gateMessage`). It also supplies the text-mode CSS (`TEXT_200_CSS`, `TEXT_SPACING_CSS`), `focusVisibility`, and the types `LayoutFinding`, `LayoutCheckId`, `LayoutMode`, `LayoutAllowance` and `FocusCheckId`.
-- `scripts/e2e/viewports.ts`: provides the `ViewportName` type for the size matrix.
-- `tests/support/e2e/layout-task.ts`: provides the `LayoutRecordRequest` type. It goes with the Node-side `recordLayoutFindings` task, whose name `LAYOUT_REPORT_TASK` shares.
-- `tests/support/e2e/commands.ts`: provides `waitForTransitions`.
-- `tests/support/stub.ts`: provides `asStub`.
-- `tests/support/e2e/a11y-sweep.ts`: the caller. The checks run inside the sweep at each matrix size.
-- `tests/e2e/specs/layout-checks.cy.ts` and `tests/support/e2e/e2e.ts`: related through the dependency graph. The visible part of the file doesn't show how they interact.
-- `scripts/tailwind-build.ts`: related through the graph. The visible part shows no direct use.
+- **`scripts/e2e/layout-findings.ts`**: supplies the shared rules and types. These include `applyAllowances`, `blockingFindings`, `focusVisibility`, `gateMessage`, `TEXT_200_CSS` and `TEXT_SPACING_CSS` (text-mode styles), and the `LayoutFinding`, `LayoutAllowance`, `LayoutCheckId`, `FocusCheckId` and `LayoutMode` types.
+- **`scripts/e2e/viewports.ts`**: provides the `ViewportName` type used in the options.
+- **`tests/support/e2e/layout-task.ts`**: provides `LayoutRecordRequest`, the payload for the `recordLayoutFindings` task. That task is registered in `cypress.config.ts` and writes the JSON report.
+- **`tests/support/e2e/commands.ts`**: provides `waitForTransitions`.
+- **`tests/support/stub.ts`**: provides `asStub`.
+- **`tests/support/e2e/a11y-sweep.ts`**: the sweep that runs these checks at each matrix size.
+- **`tests/e2e/specs/layout-checks.cy.ts`**: the spec that exercises these commands.
+- **`tests/support/e2e/e2e.ts`**: part of the e2e support entry point. The visible part of this file does not show how the two connect.
+- **`scripts/tailwind-build.ts`**: listed as a graph neighbor. The visible part of this file does not show how they interact.
 
 ## Notes
-- Widths are judged against `clientWidth`, never `innerWidth`, so the scrollbar is excluded.
-- `describeElement` casts the anchor to `HTMLElement` instead of using `instanceof`, because that check fails across the app window's realm.
-- Fixed-position elements and elements inside a horizontally scrolling ancestor are not reported as overflow.
+- Layout width is judged against `clientWidth`, never `innerWidth`, so the scrollbar is excluded.
+- Class checks use `closest`/`matches` and cast to `HTMLElement` instead of `instanceof`, because `instanceof` fails across the app window's realm.
+- Hidden-from-everyone elements (`aria-hidden`, `inert`, inactive overlays and drawers, tooltips) are never reported.
+- Sub-pixel rounding is absorbed by the 1 px `TOLERANCE`.

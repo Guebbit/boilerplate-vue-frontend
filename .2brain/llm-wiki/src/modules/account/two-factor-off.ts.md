@@ -1,25 +1,25 @@
 ---
 source: src/modules/account/two-factor-off.ts
-source_sha256: 6e93fc74464a249f6378f2a160c024f73ed91854cfce7b226a5ee7da6933391c
+source_sha256: 54533ecff877ba8cacd1370a27817e6f16e4af1177280fcfe37b1514f38b0c74
 context_sha256: 239ea451f51af7551045b1d1ba859680d7f9a1eeabafa31a096b8ddecf598ac6
-generated_at: 2026-12-14T10:32:42.848220+00:00
+generated_at: 2026-12-29T06:00:10.429389+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/two-factor-off.ts
 
 ## Purpose
-Provides a single stateless check for the "2FA stop" condition: too many wrong codes in a row switched the authenticator app and emailed codes off, so only a backup code works until one is used. It is shared by the reauth dialog and the challenge view so both detect this refusal the same way.
+Provides a single, stateless check for the "2FA stop" condition. This is the refusal the API returns after too many wrong codes in a row. When it happens, the authenticator app and emailed codes are switched off until a backup code works or an email undo leaves no app on. The reauth dialog and the challenge view share this check, so the logic lives in one place.
 
 ## Key elements
-- `isTwoFactorOff(value: unknown): boolean` — takes whatever a `.catch` caught and checks whether the first API error's `code` equals `ERROR_CODES.TWO_FACTOR_FACTORS_OFF`. The result is a boolean; if no API error can be extracted, the comparison does not match.
+- `isTwoFactorOff(value: unknown): boolean` is the only export. It takes whatever a `.catch` caught and returns whether the first API error's `code` equals `ERROR_CODES.TWO_FACTOR_FACTORS_OFF`.
 
 ## Relationships
-- Uses `getFirstApiError` (imported from the envelope helper in `@/infrastructure/http`) to pull the first error out of the unknown caught value.
-- Uses `ERROR_CODES` from `@api/error-codes` for the `TWO_FACTOR_FACTORS_OFF` code.
-- Consumed by `src/modules/account/components/ReauthDialog.vue` and `src/modules/account/views/TwoFactorChallenge.vue`, per the module doc comment.
-- Covered by `src/modules/account/tests/two-factor-off.spec.ts`.
+- **Imports** `ERROR_CODES` from `@api/error-codes` for the error code constant.
+- **Imports** `getFirstApiError` from `@/infrastructure/http/envelope.ts` to pull the first error out of the caught value.
+- **`components/ReauthDialog.vue`** and **`views/TwoFactorChallenge.vue`** are the two consumers named in the module doc comment.
+- **`tests/two-factor-off.spec.ts`** is the spec for this file.
 
 ## Notes
-- The input is typed `unknown` on purpose, since it is used at the `.catch` boundary. No type narrowing is needed by callers.
-- Only the first API error is inspected. Any further errors in the response are ignored.
+- The parameter is typed `unknown`, so callers can pass a caught value without narrowing it first.
+- Only the first API error is checked. If `getFirstApiError` returns nothing for the value, the optional chaining yields `undefined`, which does not equal the code, so the result is `false`.

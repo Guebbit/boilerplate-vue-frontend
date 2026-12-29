@@ -1,42 +1,52 @@
 ---
 source: src/infrastructure/utils/formatters.ts
 source_sha256: ff47600b9aa515dd17166e883f4649c495da587cdcec5356163db7eb85f9274c
-context_sha256: 9c55eeab0ffcf6d82bbc798e5577db31dd4fca846d1dd77fd4378679ac90baed
-generated_at: 2026-12-14T10:01:49.059279+00:00
+context_sha256: b1de210d5173ebc087b7968e6e724c2c285b27d1f2ee327b703a30b3dd7b8492
+generated_at: 2026-12-29T05:53:46.769771+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/formatters.ts
 
 ## Purpose
-Locale-bound display formatters for the app. Each function wraps a pure formatter (mostly from `@guebbit/js-toolkit`, otherwise `Intl` directly) and binds the active locale and the shared empty-value glyph, so call sites never pass either. It also holds a few small presentation helpers (short ids, megabytes, addresses).
+Locale-bound formatting wrappers for display values. The pure `formatXBase` functions from `@guebbit/js-toolkit` take a locale and an empty-value glyph as arguments. This file binds them to the app's active locale and to a shared `EMPTY_VALUE`, so call sites never pass either one.
 
 ## Key elements
-- `EMPTY_VALUE`: fallback glyph for missing values. It comes from `runtimeValue('APP_EMPTY_VALUE')`, then `VITE_APP_EMPTY_VALUE`, then `'—'`.
-- `shortRef(id)`: the last 8 characters of an id.
-- `formatText`, `formatFlag`: wrappers over the toolkit's `formatText` and `formatFlag` that supply `EMPTY_VALUE`.
-- Date and time formatters, all built on the toolkit's `formatDateTime` and all returning `EMPTY_VALUE` for nullish input:
+- **`EMPTY_VALUE`**: the fallback glyph for empty or unavailable values. It comes from `runtimeValue('APP_EMPTY_VALUE')`, then `VITE_APP_EMPTY_VALUE`, then `'—'`.
+- **`shortRef(id)`**: the last 8 characters of an id. It matches the `#ref` the backend writes in mail subjects.
+- **`formatText`**: turns empty or nullish text into `EMPTY_VALUE`.
+- **Date and time formatters** (all accept nullish input and return `EMPTY_VALUE` when it is empty):
   - `formatDateTime`: localized date and time.
-  - `formatDate`: numeric date, in the browser's zone.
-  - `formatDeadline`: a short-month date with 24-hour time (`h23`) and a short zone name, in the reader's zone.
-  - `formatDay`: a numeric `YYYY-MM-DD` day read as UTC.
-  - `formatUtcDate`: a UTC date with the month spelled out.
+  - `formatDate`: numeric date in the browser's zone.
+  - `formatDeadline`: short month name, 24-hour time (`h23`) and zone name, in the reader's zone.
+  - `formatDay`: a `YYYY-MM-DD` day, numeric, read as UTC.
+  - `formatUtcDate`: UTC day with the month in words.
   - `formatTime`: time of day only.
-- `formatCurrency(value, currency, format?)`: formats a decimal string with `Intl.NumberFormat`. It returns `EMPTY_VALUE` if the value is not a decimal string.
-- `formatPercent(rate)`: formats a fraction as a percentage with up to 2 fraction digits.
-- `formatMegabytes(bytes)`: rounds bytes to whole megabytes, as `"42 MB"`.
-- `formatUptime(seconds)`: wraps the toolkit's `formatDuration`, and returns `EMPTY_VALUE` only for `undefined`.
-- `formatCountry(code)`: a country code as its localized name, via `countryLabel`. An absent code gives `''`, not `EMPTY_VALUE`.
-- `AddressLineParts` / `formatAddressLine(address)`: a one-line address in the form `Name, Street, Zip City, Country`. It returns `undefined` when the address is absent.
+- **`formatCurrency(value, currency, format?)`**: formats a decimal-string amount with `Intl.NumberFormat`.
+  - The number of decimal places is taken from the input text.
+  - A malformed currency code (not three letters) gives a plain number.
+  - A non-decimal value gives `EMPTY_VALUE`.
+- **`formatPercent(rate)`**: formats a fraction as a percentage with up to 2 fraction digits.
+- **`formatMegabytes(bytes)`**: rounds bytes to whole MB, for example `42 MB`.
+- **`formatUptime(seconds)`**: wraps the toolkit's `formatDuration`. It returns `EMPTY_VALUE` when `seconds` is `undefined`.
+- **`formatFlag(value, trueLabel, falseLabel)`**: maps a boolean to one of two labels.
+- **`formatCountry(code)`**: localized country name through `countryLabel`. It returns `''` for an absent code.
+- **`AddressLineParts`** and **`formatAddressLine(address)`**: build the one-line address `Name, Street, Zip City, Country`. They return `undefined` when the address is absent.
 
 ## Relationships
-- `src/infrastructure/utils/money.ts`: `formatCurrency` uses `isDecimal` to validate the input and `decimalScale` to get the number of decimal places to show.
+- **`./money.ts`**: supplies `isDecimal` and `decimalScale`, which `formatCurrency` uses to validate the amount and choose the decimal places.
+- **`src/modules/locales/tests/dialog-save-lock.spec.ts`** and **`locale-entries-view.spec.ts`**: tests in the locales module that are linked to this file in the dependency graph. The file content doesn't show how they use it.
+- It also depends on `@/i18n` (`getCurrentLocale`), `@/i18n/country-label.ts` and `@/infrastructure/runtime-config`.
 
 ## Notes
-- Choose the date formatter by the zone you want:
-  - `formatDate` and `formatDeadline` use the browser's zone.
-  - `formatDay` and `formatUtcDate` pin `timeZone: 'UTC'`, so the browser's zone cannot shift the day.
-- `formatCurrency` has no default currency. The digits shown match the decimal places in the input text (`"19.90"` shows 2, `"1000"` shows 0). The value is passed to `Intl` as a string, so no float rounding occurs.
-- A currency code that is not three letters is not passed to `Intl`, which would throw a `RangeError`. The amount is formatted as a plain number instead.
-- Not every formatter falls back to `EMPTY_VALUE`. `formatCountry` returns `''` and `formatAddressLine` returns `undefined`.
-- `getLocale()` returns `undefined` when there is no active locale, so `Intl` uses the runtime default. `formatCountry` falls back to `'en'` instead.
+- **Choosing a date formatter:**
+  - `formatDate` uses the browser's zone, so a plain calendar day or a UTC-fixed date can show the wrong day.
+  - Use `formatDay` for server-resolved `YYYY-MM-DD` days.
+  - Use `formatUtcDate` for UTC-day dates.
+  - Use `formatDeadline` where the exact moment and zone matter.
+- **No default currency:** `formatCurrency` requires `currency` and has no default, so a missing currency is treated as a bug rather than silently becoming EUR.
+- **Empty values differ by function:**
+  - `formatCountry` returns `''`.
+  - `formatAddressLine` returns `undefined`.
+  - Most others return `EMPTY_VALUE`.
+- `getLocale()` returns `undefined` when there is no current locale, so `Intl` falls back to the runtime default. `formatCountry` falls back to `'en'` instead.

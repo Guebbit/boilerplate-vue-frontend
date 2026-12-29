@@ -1,65 +1,48 @@
 ---
 source: src/modules/webhooks/views/WebhookEdit.vue
-source_sha256: 37930149b68001cae71dabdd06e6345b3a32266761832e42bb4d2e9ed44c290a
-context_sha256: febdc802559837c0a97766685baa0c46b67647a4e865828207e552b97108d1ed
-generated_at: 2026-12-14T11:25:29.555971+00:00
+source_sha256: 3b4163e7bb6a7a2acbb6fa4384cdd8de4aaba9b6e598adcbac04794a899f04ed
+context_sha256: 2784384e350b4bad5c290f61d2ba2f01ac41411dfb259b0d50e4683c441ec024
+generated_at: 2026-12-29T06:13:09.255328+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/views/WebhookEdit.vue
 
 ## Purpose
-Edit page for a webhook subscription. It loads the record by route `id` and shows a form for `url`, `description` and `eventTypes`. Secret-ring actions and the on/off switch are deliberately left to the detail page. Only plain field editing happens here.
+Edit page for a webhook subscription. It loads the record by route `id` and shows a form for `url`, `description` and `eventTypes`. Secret-ring actions and the on/off switch are deliberately left to the detail page. The page renders inside `ItemDetailLayout` with a hero and an aside summary card.
 
 ## Key elements
-- **Named component block**: a plain `<script>` block that sets `name: 'WebhookEditPage'`. `<script setup>` can't declare a name itself.
+- **Component name block**: a plain `<script>` block sets `name: 'WebhookEditPage'`, because `<script setup>` can't declare a name.
 - **`id` prop**: the optional route param identifying the subscription.
-- **Store wiring**: takes `watchSubscription`, `updateSubscription`, `fetchEventCatalog` and `fetchSubscription` from `useWebhooksStore()`. It reads `currentSubscription`, `eventCatalog`, `loadingEventCatalog` and `loadingSubscriptions` through `storeToRefs`.
-- **`onMounted`**: fetches the event catalogue for the multiselect.
-- **`streamLocked`**: computed from `isStreamLocked(currentSubscription.eventTypes, eventCatalog)`. When true, the URL and event-types fields are disabled and a hint is shown. A description-only save still works.
-- **Form**: `useStructureFormValidation<WebhookEditForm>` with `webhookEditSchema`. It revalidates when the locale changes, and `onInvalid` toasts `generic.fix-errors`.
-- **`activateAutoHydrate`**: fills the form from `currentSubscription`, wrapped in `holdWhileSubmitting` so hydration pauses during a save.
-- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before a dirty form is lost. `markSaved` is called after a successful save.
-- **`useBlockingError`**: holds the form-level error (`formError`, `reportFormError`, `warnFormError`, `clearFormError`).
-- **`useStaleRecord`**: handles a 412 on save. `isStale` and `reloadLatest` re-fetch the subscription with `{ forced: true }`, which re-hydrates the form and refreshes the ETag.
+- **`subscriptionWatch` / `currentSubscription`**: from `watchSubscription(() => id, { onError: useMissingRecord() })`. The page reloads when the id changes. A missing or forbidden record leaves for the Error page. It uses the record taken by id, not the store's selection, because a failed read drops that selection.
+- **`loadFailed` / `retryLoad`**: `loadFailed` is true only if the record never loaded and there is an error. `retryLoad` calls `refetch()`, and the layout's `@retry` is wired to it.
+- **`fetchEventCatalog`**: called on mount to fill the events multiselect.
+- **`streamLocked`**: computed with `isStreamLocked`. It is true when the stored filter names an event the caller can't read. In that case the server refuses url and events changes, so those fields lock. A description-only save still works.
+- **`formState`**: built with `useStructureFormValidation` and `webhookEditSchema`. It revalidates on locale change and toasts `generic.fix-errors` when invalid.
+- **`options`, `eventTitle`, `pickEventTypes`**: `options` comes from `eventOptions(eventCatalog)`, with "All events" first. `eventTitle` shows `*` as the "All events" label. `pickEventTypes` applies `nextEventChoice` to `form.eventTypes`.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before leaving a dirty form. The session check tells a forced sign-out from a choice to leave.
+- **`shownSubscription`**: the record with `eventTypes` passed through `shownEventTypes`. It fills the form and is the baseline a save is diffed against, so a stored `*` beside names isn't sent back as a change.
+- **`holdWhileSubmitting`**: fills the form from the record, and refills it when the record changes, but never over unsaved edits. It returns `conflict`, `saved` and `refused`. Its callback for a save thought lost but actually taken clears the stale and form errors and shows the success toast.
+- **`heroTitle` / `heroDescription`**: the title is the URL, else the route id, else the page title. The description goes through `formatText`.
+- **`useBlockingError`**: gives `formError`, `reportFormError`, `warnFormError` and `clearFormError`. It blocks this form in place after a failed save.
+- **`usePageGone`**: detects that the page was left while a save was in flight.
+- **`useStaleRecord`**: handles a 412 on save, or a re-read that moves a field under unsaved edits. `reloadLatest` refetches the record and resets the form if the read succeeded. The refetch also refreshes the `ETag` sent on the next save.
 - **`submitForm`**:
-  1. Clears the form error.
-  2. Runs `handleSubmit`. A missing `id` is a no-op.
-  3. Builds the body with `toRequestBody('UpdateWebhookSubscriptionBody', …)`.
-  4. Calls `updateSubscription(id, body)`, then `markSaved()` and a success toast.
-  5. On error, tries `handleStaleSave` first, then `applyServerErrors` with `onUnmapped` reporting to the form error.
-- **`watchSubscription(() => id, { onError: useMissingRecord() })`**: selects and loads the record when the id changes. A missing or forbidden record leaves for the Error page.
-- **`heroTitle` / `heroDescription`**: the title is the URL, falling back to the route id and then the page title. The description is formatted with `formatText`.
-- **`asideFields`**: the aside summary rows (id, created, updated), each with an icon and formatted with `formatDateTime`.
-- **Template**: `ItemDetailLayout` with `ItemDetailHero` and a `CardDetail` form.
-  - The form sits in a `<fieldset>` disabled while `loadingSubscriptions`.
-  - Fields are `v-text-field` (url, description) and a multiple, chips `v-select` for `eventTypes`.
-  - The submit button is disabled while `isSubmitting` or `loadingSubscriptions`. A reset button calls `resetForm`.
-  - An `InlineErrorAlert` uses the `warning` type when stale, otherwise `error`.
-  - A "reload latest" button shows only when stale.
-  - Fields carry `data-test` attributes.
+  - It does nothing if the form is in conflict. Otherwise it clears the form error and stale state.
+  - It runs `handleSubmit`, which returns early without a route `id`.
+  - `toRequestBody('UpdateWebhookSubscriptionBody', …, shownSubscription)` turns an empty description into `null`.
+  - It then calls `updateSubscription(id, body)`, then `saved(...)` and a success toast.
+  - On error it calls `refused()` if the server answered with anything other than 412, 502 or 504. If the page is gone it reports the error. Otherwise it tries `handleStaleSave`, then `applyServerErrors` with unmapped errors reported as the form error.
+- **`asideFields`**: `DetailFieldRow[]` for the aside card, with the id, created-at and updated-at rows. They use `Hash`, `Calendar` and `Clock` icons and `formatDateTime`.
 
 ## Relationships
-- **`src/modules/webhooks/store.ts`**: provides all subscription state and actions. This page owns no fetching logic beyond calling them.
-- **`src/modules/webhooks/schemas.ts`**: supplies `webhookEditSchema` for validation.
-- **`src/modules/webhooks/domain/event-options.ts`**: supplies `eventOptionProps` (per-item props for the select) and `isStreamLocked`.
-- **`src/modules/webhooks/tests/webhook-edit-view.spec.ts`**: the view's test file.
-- **`src/infrastructure/utils/logger.ts`**: a graph neighbor, but the visible part of this file doesn't use it.
-- **`src/modules/account/views/TwoFactorChallenge.vue`**: a graph neighbor, but the visible part of this file has no interaction with it.
-- Shared infrastructure it uses:
-  - `useSessionStore`
-  - `useLeaveGuard`
-  - `holdWhileSubmitting`
-  - `useMissingRecord`
-  - `useBlockingError`
-  - `useStaleRecord`
-  - `toRequestBody`
-  - the formatters
-  - `@guebbit/vue-toolkit` (notifications and form validation)
-  - the shared UI organisms and molecules
+- **`../store.ts`** (`useWebhooksStore`): supplies `watchSubscription`, `updateSubscription`, `fetchEventCatalog`, `eventCatalog`, `loadingEventCatalog` and `loadingSubscriptions`. The form fieldset is disabled while `loadingSubscriptions` is true.
+- **`../schemas.ts`**: `webhookEditSchema` validates the form.
+- **`../domain/event-options.ts`**: provides `eventOptions`, `eventOptionProps`, `isStreamLocked`, `nextEventChoice`, `shownEventTypes` and the `EventOption` type for the events field.
+- **`src/infrastructure/utils/logger.ts`**: it is a graph neighbor, but the visible part of the file doesn't use it.
+- **`tests/webhook-edit-view.spec.ts`**: the spec for this view.
+- **`AccountExportDownload.vue` and `TwoFactorChallenge.vue`** (account views): they appear as graph neighbors, but the visible part of this file has no direct interaction with them.
 
 ## Notes
-- The 412 (stale) handling relies on the ETag refresh done by the forced re-fetch.
-- `toRequestBody` converts a cleared description (`''` from Vuetify) to `null`. A raw empty string would be a 422.
-- The aside labels reuse `webhook-target-page.*` i18n keys.
-- The aside fields are computed, but the visible template doesn't show where they are rendered. `RecordAsideCard` is imported.
+- `loadingEventCatalog`, `eventOptionProps`, `fieldErrorProps`, `routerLinkI18n`, `reloadLatest`, `isStale`, `formErrors`, `showFormErrors`, `isSubmitting`, `formError` and `streamLocked` are set up in the script. They are presumably consumed by the template.
+- A save the server answered (other than 412, 502 or 504) is treated as refused. A 412, 502 or 504 is treated as possibly applied or stale.

@@ -1,54 +1,53 @@
 ---
 source: tests/support/e2e/action-table.ts
 source_sha256: 3860aafd242a5369b3ad07b59b86a30c8d7268c73dfbff755bd5f0296af7448e
-context_sha256: d64c7d00c222287e35dfc0f581c4578a02ddcc0fc0405de0e05c91de104c9073
-generated_at: 2026-12-19T06:30:15.311739+00:00
+context_sha256: bac1ce2ea06db9373b2afdd43153d3017b179643652142a472579f64da6a686f
+generated_at: 2026-12-29T06:15:57.762431+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/action-table.ts
 
 ## Purpose
-A single Cypress runner for "this control, answered with a failure or an empty list" rows. Each row describes one control, the request it stubs, and the expected screen outcome. Modules keep their rows next to their code in `src/modules/<m>/tests/e2e/actions.cy.ts` and run them through this runner. The file names no domain: callers supply rows, and this file owns the steps and assertions. It runs under the jwt session mode only, because a stubbed answer never reaches the session layer. It also has a capture mode, enabled with `E2E_DESIGN_CAPTURE=true`, where the same rows are photographed instead of asserted.
+A shared Cypress runner for "this control, answered with a failure or an empty list" rows. Each row describes one control with no story arc. Rows live next to their module in `src/modules/<m>/tests/e2e/actions.cy.ts` and run through this runner, so deleting a module deletes its rows. The runner names no domain: callers pass rows, and this file owns the steps and assertions. It runs in jwt mode only, because a stubbed answer never reaches the session layer.
+
+It also has a capture mode. When `E2E_DESIGN_CAPTURE=true` (`expose.designCapture`), the same rows are photographed instead of asserted. `expandActionRows` decides which shots a row becomes, and `cy.captureDesign()` takes them.
 
 ## Key elements
-- `ActionKind`: `'form' | 'dialog' | 'row' | 'read' | 'empty' | 'slow'`. It decides what "still there" means after a failure.
-- `ActionIntercept`: the stubbed request. It has `method`, a `cy.intercept` `url` pattern, and `operation`, the path as `openapi.yaml` spells it. The declared status is checked against `operation`.
-- `BodySchema`: a minimal `{ parse }` shape, which a Zod schema satisfies. It validates `emptyBody` before it is served.
-- `ActionRow`: one row. Core fields:
-  - `name`, `persona` (`E2ERole`), `route` (a string, or a function returning a chainable path), `intercept` and `kind`.
-  - Optional hooks: `prepare` and `trigger`. `trigger` is required for `form`, `dialog` and `row`.
-  - Optional failure fields: `status` (default 500), `code` (default `INTERNAL_SERVER_ERROR`), `message`, `alert`, `control` and `valuesNotCompared`.
-  - Per-kind fields: `dialog` and `listed`; `field` and `typed` for `slow`; `emptyBody`, `emptySchema` and `empty` (`copy`, `rows`, optional `pager`, optional `cta`) for `empty`.
-- `apiRequest`: builds the intercept matcher with `resourceType: 'xhr'`. This keeps a path like `/orders` from stubbing the app's own page.
-- `typedValues`: collects the values of all inputs and textareas, in document order.
-- `visitRoute`: visits `row.route`, whether it is a string or a function.
-- `stubFailure`: uses `rejectEnvelope` to stub the failure and aliases it `@failure`.
-- `passThrough`: registers a counting pass-through, aliased `@retry`.
-- `expectFailureHandled`: asserts the following after a failure:
-  - The alert is visible and contains the message (falling back to the code).
-  - The URL is unchanged.
-  - Typed values are unchanged, unless `valuesNotCompared` is set.
-  - The `dialog` and `listed` selectors still exist.
-  - The `control` is enabled again.
-- `expectRetryWorks`: re-triggers with the stub removed. It expects exactly one request, a 2xx response, and no alert.
-- `runActionFailure`: the flow for `form`, `dialog` and `row` rows: visit, prepare, stub, trigger, assert, retry.
-- `runReadFailure`: the flow for `read` rows. The page's own load fails, the alert shows, and the activity indicator hides within 10s (`SPINNER_TIMEOUT_MS`). A reload without the stub then renders an `h1` and no alert.
-- `runEmpty`: the flow for `empty` rows. It throws if `empty` is missing and parses `emptyBody` against `emptySchema`. It serves a 200 with the empty body, then checks that the copy is visible and the rows and pager are absent. If a CTA is set, it clicks it and checks the pathname.
-- `runSlowRead`: the flow for `slow` rows. The page's record read is held back (`SLOW_READ_MS` = 2000). It throws if `field` is missing, and it checks that typing is refused until the record arrives and that a refetch doesn't overwrite typed text. The visible code stops partway through this function.
+- `ActionKind`: `'form' | 'dialog' | 'row' | 'read' | 'empty' | 'slow'`. It says which part of the screen a row exercises.
+- `ActionIntercept`: the stubbed request. It has `method`, a `cy.intercept` `url` pattern, and `operation`, the `openapi.yaml` path used to check the declared status.
+- `BodySchema`: anything with a `parse(value)` method, such as a Zod schema. It validates `emptyBody`.
+- `ActionRow`: one row. Its fields are:
+  - `name`, `persona` (an `E2ERole`), `route` (a string or a function returning a chain), `kind`, and `intercept`.
+  - Optional `prepare` and `trigger`. `trigger` is required for `form`, `dialog` and `row` rows.
+  - Failure fields: `status` (default 500), `code` (default `INTERNAL_SERVER_ERROR`), `message`, `alert`, `control`, `valuesNotCompared`, `dialog` and `listed`.
+  - `slow` fields: `field` and `typed`.
+  - `empty` fields: `emptyBody`, `emptySchema` and `empty` (selectors for the copy, rows, pager and an optional CTA).
+- Internal helpers:
+  - `apiRequest` matches only XHR calls, so a path that is also an app page address isn't stubbed into a JSON "page".
+  - `typedValues` collects all input and textarea values.
+  - `visitRoute` visits the route, whichever way it is spelled.
+  - `stubFailure` answers with `rejectEnvelope(...)`.
+  - `passThrough` counts retry requests.
+  - `expectFailureHandled` asserts the failure was handled well. The alert shows the message, the URL is unchanged, typed values survive, the dialog or row still exists, and the control is enabled again.
+  - `expectRetryWorks` removes the stub, triggers again, and expects exactly one 2xx request and the alert gone.
+- Per-kind runners:
+  - `runActionFailure` runs stub, trigger, assert, unstub, retry.
+  - `runReadFailure` stubs the page's own load. It checks the alert, that the spinner (`[data-test=activity-indicator]`, 10 s timeout) hides, and that a reload with the stub removed renders `h1` with no alert.
+  - `runEmpty` parses `emptyBody` against `emptySchema` and serves it as a 200. It checks the empty copy is visible, rows and pager are absent, and any CTA navigates to its `path`. It throws if `empty` is missing.
+  - `runSlowRead` holds the page's own record read back for `SLOW_READ_MS` (2000). It throws if `field` is missing. Its doc comment says typing is refused until the record is in, and that a later refetch doesn't replace what was typed. The rest of the runner is not visible in the supplied excerpt.
 
 ## Relationships
-- `./envelope`: supplies `expectDeclaredStatus`, `rejectEnvelope` and the `ErrorCode` type. `rejectEnvelope` builds the failure response.
-- `./harness`: supplies `skipUnlessSessionMode`, which backs the jwt-only restriction.
-- `./apply-viewport`: supplies `applyViewport`, imported here for the capture path.
-- `../scenario-description`: supplies the `E2ERole` type used by `persona`.
-- `scripts/audit/design-manual/scripts/capture-matrix.ts`: supplies `expandActionRows` and `PlannedActionShot`. These decide which shots a row becomes in capture mode.
-- `src/modules/api-keys/tests/e2e/actions.cy.ts`, `src/modules/locales/tests/e2e/actions.cy.ts`, `src/modules/notes/tests/e2e/actions.cy.ts`, `src/modules/users/tests/e2e/actions.cy.ts` and `src/modules/webhooks/tests/e2e/actions.cy.ts`: the consumers. They pass their own rows to this runner.
-- `scripts/lighthouse/summary.ts`, `tests/support/problem-stub.ts` and `tests/unit/scripts/audit/design-stitch.spec.ts` are graph neighbors. Nothing in the visible portion shows how they interact with this file.
+- Imports `expectDeclaredStatus`, `rejectEnvelope` and `ErrorCode` from `./envelope`, which builds the error envelope served by the stub.
+- Imports `skipUnlessSessionMode` from `./harness` and `applyViewport` from `./apply-viewport`. The visible excerpt doesn't show how they are used.
+- Imports the `E2ERole` type from `../scenario-description` for `persona`.
+- Imports `expandActionRows` and `PlannedActionShot` from `scripts/audit/design-manual/scripts/capture-matrix.ts`, which plans the capture-mode shots.
+- Consumers: the module specs `src/modules/{api-keys,locales,notes,personal-tokens,users,webhooks}/tests/e2e/actions.cy.ts` supply rows and call this runner.
+- `tests/support/problem-stub.ts`, `scripts/lighthouse/summary.ts` and `tests/unit/scripts/audit/design-stitch.spec.ts` are graph neighbors. The visible code shows no direct interaction with them.
 
 ## Notes
-- The row kind decides which runner executes it, and some fields apply only to particular kinds. `trigger` is required for `form`, `dialog` and `row`. A `read`, `empty` or `slow` row has no control to press.
-- The `xhr` resource-type filter is deliberate. Without it, a stub could replace the app's own page with JSON.
-- The retry stub is registered after the failure stub, so it takes precedence. This is what makes "unstub and retry" work.
-- The `valuesNotCompared` field is documented as a reason string. It is meant for forms whose controls rewrite their own text on blur, such as an autocomplete.
-- Photographing in capture mode is done by `cy.captureDesign()`, as the file's header comment states.
+- Failure alert text is matched against `message ?? code ?? 'INTERNAL_SERVER_ERROR'`.
+- The `alert` selector is a `data-test` name that the file wraps as `[data-test=…]`. It falls back to any `[role=alert]`.
+- Set `valuesNotCompared` (with a reason) for forms whose controls rewrite their own text on blur, such as an autocomplete. The typed-values check is skipped when it is set.
+- `status` must be a status the contract declares for `intercept.operation`.
+- Steps are documented in `docs/build/live-e2e.md#the-action-table`.

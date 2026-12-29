@@ -1,30 +1,30 @@
 ---
 source: src/infrastructure/http/client.ts
-source_sha256: 13dd4b68a472b6b97a2b4344321f92fad76edac89d806e004eb890e1eba70de9
+source_sha256: c037a88c7be33cca7783f168f10cc471e9c2d9d060dbb97277dd54a9c8e3ab78
 context_sha256: 401440a07012a004de6a9e207f41f17136f549c56b1e133de4591ad8d2dc6d2d
-generated_at: 2026-12-14T09:56:13.536040+00:00
+generated_at: 2026-12-29T05:51:21.615306+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/client.ts
 
 ## Purpose
-Defines and exports the single shared axios instance used by every generated API client. It is a configured but inert leaf of the http tier: no interceptors and no imports from this app, so importing it can never re-enter `index.ts` during module evaluation.
+Defines the single shared axios instance that all generated API clients go through. It is the leaf of the http tier: configured, but with no interceptors and no imports from this app. This means importing it can never re-enter `index.ts` mid-evaluation.
 
 ## Key elements
-- **`instance`**: the `axiosClient.create(...)` instance. Its configuration:
-  - `Accept: application/json, application/problem+json` and `Content-Type: application/json; charset=utf-8`. Successes are JSON and refusals are RFC 9457 problem documents, and axios parses both.
-  - `withCredentials: true`, which carries the httpOnly refresh cookie so the refresh flow works without the token being readable from JS.
-  - `paramsSerializer: { indexes: null }`, which serializes array params as `?id=a&id=b`. This matches the OpenAPI contract (`style: form, explode: true`). axios' default `id[]=a` is rejected by the backend as an unknown field.
-  - `timeout`: parsed from `runtimeValue('AXIOS_TIMEOUT')`, then `import.meta.env.VITE_AXIOS_TIMEOUT`, then `'10000'` (ms).
-- **`instance.defaults.baseURL`**: set from `readApiUrl()` after creation. It prefixes relative calls, and absolute URLs ignore it.
+- **`instance`** (exported): an `axiosClient.create(...)` instance with these settings:
+  - `Accept: application/json, application/problem+json` and `Content-Type: application/json; charset=utf-8`. Success responses are JSON and refusals are RFC 9457 problem documents.
+  - `withCredentials: true`, so an httpOnly session cookie is sent where the sign-in uses one. JS cannot read that cookie.
+  - `paramsSerializer: { indexes: null }`, so array params are serialized as repeated keys (`?id=a&id=b`) instead of axios' default `id[]=a`.
+  - `timeout`, parsed from `runtimeValue('AXIOS_TIMEOUT')`, then `import.meta.env.VITE_AXIOS_TIMEOUT`, then `'10000'` (ms).
+- **`instance.defaults.baseURL`**: set from `readApiUrl()`. It prefixes relative calls, and absolute URLs ignore it.
 
 ## Relationships
-- Imports only `axios` and `@/infrastructure/runtime-config` (`readApiUrl`, `runtimeValue`).
-- `index.ts` wires the interceptors onto this instance, per the module doc.
-- `install.ts` and `step-up.ts` are graph neighbors, but this file does not reference them. Nothing in the file shows how they use the instance.
+- Imports `readApiUrl` and `runtimeValue` from `@/infrastructure/runtime-config`. This is its only app-level dependency.
+- Per the module doc, `index.ts` wires the interceptors onto this instance.
+- `install.ts` and `step-up.ts` are graph neighbors in the same http tier. Nothing in this file shows how they use the instance.
 
 ## Notes
-- Keep this file free of app imports. That constraint is what makes it safe to import without re-entering `index.ts`.
-- `baseURL` is resolved at module load. For e2e, the shard runner sets `window.__APP_CONFIG.API_URL` before the app boots (see the `visit` overwrite in `tests/support/e2e/commands.ts`). Each shard has its own demo backend, and one built bundle can't bake in several URLs. Outside e2e, a running container's `config.js` takes precedence in the same way.
-- The timeout env values are strings, and `Number.parseInt` is applied to whichever one is chosen.
+- The array serialization is required because the backend rejects the bracketed form as an unknown field `id[]`. It matches the contract (OpenAPI `style: form, explode: true`).
+- `baseURL` is resolved once, when the module is evaluated. The e2e shard runner sets `window.__APP_CONFIG.API_URL` before the app boots, so each shard can point at its own demo backend. Outside e2e, a container's `config.js` takes precedence in the same way. A single built bundle therefore needs no baked-in URL.
+- Keep this file free of app imports and interceptor logic. Put those in `index.ts`.
