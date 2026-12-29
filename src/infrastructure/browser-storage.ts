@@ -25,6 +25,8 @@ export type BrowserStorageSetter = 'backend' | 'frontend' | 'library';
  * Whether the item needs the visitor's agreement. `necessary` items are exempt (ePrivacy Art.
  * 5(3)): they keep a session, a security check or a choice the visitor made. `consent` items
  * exist only after the visitor agreed.
+ *
+ * @see docs/understand/browser-storage.md#the-legal-points
  */
 export type BrowserStorageNecessity = 'necessary' | 'consent';
 
