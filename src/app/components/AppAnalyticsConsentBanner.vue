@@ -79,17 +79,42 @@ const text = ref<HTMLElement>();
 const lineId = useId();
 
 /**
- * A press that turns the question into the line removes the pressed button. The focus goes to the
- * line, which is then read out, instead of being lost to `<body>`. A banner that appears by itself
- * takes none. Runs before the redraw, while the button still holds the focus.
+ * Whether the focus was in the banner when the question last closed, and has not been used since:
+ * it ends when the line takes it, or as soon as the person focuses anything else.
+ */
+let heldFocus = false;
+
+/**
+ * Ends {@link heldFocus}, and stops waiting for the next focus.
+ */
+const forgetFocus = () => {
+    heldFocus = false;
+    document.removeEventListener('focusin', forgetFocus);
+};
+
+onBeforeUnmount(forgetFocus);
+
+/**
+ * A press that closes the question removes the pressed button, and a signed-in answer brings the
+ * line only once it is saved. The focus, lost to `<body>` meanwhile, goes to the line, which is then
+ * read out; one the person moved stays. A banner that appears by itself takes none. Runs before the
+ * redraw, while the button still holds the focus.
  */
 watch(
-    () => consent.promptOpen,
-    (asking) => {
-        if (asking || !consent.disagreementOpen) return;
-        if (!banner.value?.contains(document.activeElement)) return;
+    [() => consent.promptOpen, () => consent.disagreementOpen],
+    ([asking, disagrees], [wasAsking]) => {
+        if (wasAsking && !asking) {
+            heldFocus = banner.value?.contains(document.activeElement) ?? false;
+            // focusin: fires on the document whenever any element takes the focus.
+            // https://developer.mozilla.org/en-US/docs/Web/API/Element/focusin_event
+            document.addEventListener('focusin', forgetFocus, { once: true });
+        }
+        if (asking || !disagrees || !heldFocus) return;
+        forgetFocus();
         // eslint-disable-next-line @typescript-eslint/no-floating-promises -- nextTick only rejects if its callback throws, and this one cannot
-        void nextTick(() => text.value?.focus());
+        void nextTick(() => {
+            if (document.activeElement === document.body) text.value?.focus();
+        });
     }
 );
 </script>
