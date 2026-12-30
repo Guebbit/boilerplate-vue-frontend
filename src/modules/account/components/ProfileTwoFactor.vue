@@ -22,7 +22,7 @@ export default {
  * the visitor is looking. See docs/understand/request-flow.md.
  */
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useI18n } from 'vue-i18n';
@@ -94,9 +94,10 @@ useReturnFocus(() => enrolling.value !== undefined);
 const revealedBackupCodes = ref<string[]>();
 
 /**
- * Hands focus back to the control that opened the backup-codes dialog once it closes.
+ * The panel's heading, where the focus goes when the backup-codes dialog closes. The button that
+ * asked for the codes, the confirm button of the enrolment or code window, left with that window.
  */
-useReturnFocus(() => revealedBackupCodes.value !== undefined);
+const heading = useTemplateRef<HTMLElement>('heading');
 
 /**
  * Closes `TwoFactorEnroll.vue`, opening the backup-codes reveal when the account held no codes as the method was armed.
@@ -116,6 +117,7 @@ const handleEnrollClose = (backupCodes?: string[]) => {
 const handleBackupCodesDone = () => {
     revealedBackupCodes.value = undefined;
     twoFactor.clearSetup();
+    return nextTick(() => heading.value?.focus());
 };
 
 /**
@@ -345,7 +347,9 @@ const unavailable = computed(() => status.value?.available.filter((row) => !row.
         <v-divider class="my-6" />
 
         <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-lg font-semibold">{{ t('two-factor.panel-title') }}</h2>
+            <h2 ref="heading" tabindex="-1" class="text-lg font-semibold">
+                {{ t('two-factor.panel-title') }}
+            </h2>
             <v-chip :color="status?.enabled ? 'success' : undefined" size="small">
                 {{
                     status?.enabled

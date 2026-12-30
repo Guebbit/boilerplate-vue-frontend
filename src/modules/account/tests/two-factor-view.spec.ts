@@ -158,7 +158,7 @@ describe('ProfileTwoFactor + TwoFactorEnroll: the TOTP secret', () => {
     });
 
     it('confirming the FIRST factor reveals the backup codes from the confirm response, then discards them on Done', () => {
-        mountPanel({
+        const wrapper = mountPanel({
             enabled: false,
             methods: [],
             available: [{ method: 'totp', delivers: false, enrollable: true }],
@@ -225,13 +225,15 @@ describe('ProfileTwoFactor + TwoFactorEnroll: the TOTP secret', () => {
                 expect(
                     document.body.querySelector('[data-test=two-factor-backup-codes]')
                 ).toBeNull();
+                // The button that opened the flow is gone: the panel's heading takes the focus.
+                expect(document.activeElement).toBe(wrapper.get('h2').element);
             });
     });
 });
 
 describe('ProfileTwoFactor: regenerating backup codes', () => {
     it('reveals the fresh codes from the regenerate response, sourced locally', () => {
-        mountPanel({
+        const wrapper = mountPanel({
             enabled: true,
             methods: [ARMED_TOTP],
             available: [],
@@ -272,6 +274,17 @@ describe('ProfileTwoFactor: regenerating backup codes', () => {
             .then(() => {
                 const codes = document.body.querySelector('[data-test=backup-codes-list]');
                 expect(codes?.textContent).toContain('ccc-333');
+
+                document.body
+                    .querySelector<HTMLInputElement>('[data-test=backup-codes-confirm-saved] input')
+                    ?.click();
+            })
+            .then(flushPromises)
+            .then(() => byTestId('backup-codes-continue').click())
+            .then(flushPromises)
+            .then(() => {
+                // The code prompt that asked for them is gone: the panel's heading takes the focus.
+                expect(document.activeElement).toBe(wrapper.get('h2').element);
             });
     });
 });

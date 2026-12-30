@@ -193,6 +193,12 @@ describe('Registration', () => {
                     content.getBoundingClientRect().bottom
                 );
             });
+            cy.get('[data-test=verify-resend] .v-btn__content').should(([label]) => {
+                expect(label.getBoundingClientRect().left).to.be.closeTo(
+                    content.getBoundingClientRect().left,
+                    1
+                );
+            });
         });
         cy.document().should(({ documentElement: page }) => {
             expect(page.scrollWidth).to.be.at.most(page.clientWidth);

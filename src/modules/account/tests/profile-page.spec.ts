@@ -218,6 +218,7 @@ const mountWithBrowserYes = (analyticsConsent: boolean) => {
 describe('the line under the statistics switch', () => {
     const LINE = '[data-test=profile-consent-disagreement]';
     const BUTTON = '[data-test=profile-consent-deny-browser]';
+    const SWITCH = '[data-test=profile-analytics-consent] input';
 
     afterEach(() => deleteCookie('analyticsConsent'));
 
@@ -236,6 +237,38 @@ describe('the line under the statistics switch', () => {
                     expect(lastAccountPatch()).toBeUndefined();
                 });
         }));
+
+    it('is announced, by a region that outlives it', () =>
+        mountWithBrowserYes(false).then((wrapper) => {
+            const region = wrapper.get(LINE).element.parentElement!;
+            expect(region.getAttribute('role')).toBe('status');
+            return wrapper
+                .get(BUTTON)
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(region.parentElement).not.toBeNull();
+                });
+        }));
+
+    it.each([
+        ['moves to the switch when the pressed button held it', BUTTON, SWITCH],
+        ['stays where it is when the button did not hold it', 'input[type=tel]', 'input[type=tel]']
+    ])('the focus %s', (_case, focused, expected) =>
+        mountWithBrowserYes(false).then((wrapper) => {
+            // Only an element in the page takes the focus.
+            document.body.append(wrapper.get('#profile-page').element);
+            onTestFinished(() => wrapper.unmount());
+            wrapper.get<HTMLElement>(focused).element.focus();
+            return wrapper
+                .get(BUTTON)
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(document.activeElement).toBe(wrapper.get(expected).element);
+                });
+        })
+    );
 
     it('stays after "Leave it" was pressed in the banner', () =>
         mountWithBrowserYes(false).then((wrapper) => {

@@ -21,7 +21,7 @@ export default {
  * nobody reaches it on the way to the password form or the sessions list.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -183,6 +183,26 @@ consent.$onAction(({ name }) => {
     if ((name === 'grant' || name === 'deny') && isDirty.value)
         form.value.analyticsConsent = name === 'grant';
 });
+
+/**
+ * The statistics switch, where the focus goes when "Say no here too" leaves the page.
+ */
+const consentSwitch = useTemplateRef<{ $el: HTMLElement }>('consent-switch');
+
+/**
+ * The "Say no here too" button, on screen only while this browser disagrees with the account.
+ */
+const denyButton = useTemplateRef<{ $el: HTMLElement }>('deny-button');
+
+/**
+ * Makes this browser say no too.
+ */
+const denyBrowserToo = () => {
+    // Asked before the button leaves: a person who did not hold it keeps their place.
+    if (denyButton.value?.$el === document.activeElement)
+        consentSwitch.value?.$el.querySelector('input')?.focus();
+    consent.denyBrowserToo();
+};
 
 /**
  * The header's language switch saves the pick by itself (`locale-preference.ts`), so it is this
@@ -477,6 +497,7 @@ const cancelPendingEmail = () => {
                     data-test="profile-language"
                 />
                 <v-switch
+                    ref="consent-switch"
                     v-model="form.analyticsConsent"
                     :label="t('profile-page.label-analytics-consent')"
                     :hint="t('profile-page.analytics-consent-hint')"
@@ -485,19 +506,23 @@ const cancelPendingEmail = () => {
                     data-test="profile-analytics-consent"
                 />
                 <!-- From the saved answer, not a flip of the switch. "Leave it" hides only the banner's. -->
-                <div
-                    v-if="consent.browserDisagrees"
-                    class="mt-2 flex flex-wrap items-center gap-2"
-                    data-test="profile-consent-disagreement"
-                >
-                    <p class="text-sm">{{ t('analytics-consent.account-says-no') }}</p>
-                    <v-btn
-                        variant="tonal"
-                        data-test="profile-consent-deny-browser"
-                        @click="consent.denyBrowserToo()"
+                <!-- Stays mounted: a live region born with its message is never announced. -->
+                <div role="status" aria-live="polite" aria-atomic="true">
+                    <div
+                        v-if="consent.browserDisagrees"
+                        class="mt-2 flex flex-wrap items-center gap-2"
+                        data-test="profile-consent-disagreement"
                     >
-                        {{ t('analytics-consent.button-deny-browser') }}
-                    </v-btn>
+                        <p class="text-sm">{{ t('analytics-consent.account-says-no') }}</p>
+                        <v-btn
+                            ref="deny-button"
+                            variant="tonal"
+                            data-test="profile-consent-deny-browser"
+                            @click="denyBrowserToo"
+                        >
+                            {{ t('analytics-consent.button-deny-browser') }}
+                        </v-btn>
+                    </div>
                 </div>
 
                 <div class="mt-4 flex flex-wrap gap-2">

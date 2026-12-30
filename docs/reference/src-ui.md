@@ -51,8 +51,12 @@ is the one flag every dialog binds so it fills the screen below 600 px.
 
 `use-return-focus.ts` hands focus back to the control that opened a dialog once it closes. A dialog
 with no `activator` has nobody for Vuetify to return focus to, so Escape would otherwise drop a
-keyboard user on the page body; every dialog calls it with its open flag, and the
-[FR12 journey](./tests-e2e.md#journeys-—-stories-that-cross-modules) proves it end to end.
+keyboard user on the page body; a dialog calls it with its open flag (`DialogShell` and `DialogHost`
+do so for everything built on them), and the
+[FR12 journey](./tests-e2e.md#journeys-—-stories-that-cross-modules) proves it end to end. Two dialogs
+do not: the two-factor backup codes window, whose opener has left the page by the time it closes, puts
+the focus on its panel's heading instead, and the idle session warning (`IdleSessionDialog.vue`)
+hands nothing back.
 `use-form-notice.ts` hides the "fix the errors" notice once its form is sent again, left, or closed
 with its dialog; the shell and `DialogShell` call it, a form never does.
 

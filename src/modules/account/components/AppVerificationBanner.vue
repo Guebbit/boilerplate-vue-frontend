@@ -150,11 +150,12 @@ const handleResendVerification = singleFlight(() =>
                 : t('verification-banner.message')
         }}
         <template #append>
-            <!-- On a phone the button sits under the text: drop the gap Vuetify leaves beside it. -->
+            <!-- On a phone the button sits under the text: its label starts where the text does, so
+                 drop the gap Vuetify leaves beside it and the button's own padding. -->
             <v-btn
                 variant="text"
                 size="small"
-                class="max-sm:-ms-4"
+                class="max-sm:-ms-7"
                 data-test="verify-resend"
                 :disabled="cooldown > 0"
                 @click="handleResendVerification"
