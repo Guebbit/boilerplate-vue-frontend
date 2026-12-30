@@ -83,7 +83,8 @@ export const formatDate = (value?: string | null) =>
 
 /**
  * A moment something ends, in the reader's own zone with its name: a day alone can be read as later
- * than the real end, west of UTC the deadline falls the evening before.
+ * than the real end, west of UTC the deadline falls the evening before. A line may break only after a
+ * comma, so a day and its month never split over two lines.
  *
  * @param value - ISO 8601 datetime string, possibly nullish.
  * @returns The localized date, 24-hour time and zone name, or {@link EMPTY_VALUE}.
@@ -105,7 +106,7 @@ export const formatDeadline = (value?: string | null) =>
             hourCycle: 'h23',
             timeZoneName: 'short'
         }
-    });
+    }).replaceAll(/(?<!,) /g, '\u00A0');
 
 /**
  * A plain calendar day (`YYYY-MM-DD`: a promise date the server already resolved on the server's

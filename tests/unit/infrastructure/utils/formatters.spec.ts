@@ -143,8 +143,8 @@ describe('formatDeadline', () => {
 
         const printed = formatDeadline(midnightUtc);
 
-        expect(printed).toContain('May 4');
-        expect(printed).not.toContain('May 5');
+        expect(printed).toContain('May\u00A04');
+        expect(printed).not.toContain('May\u00A05');
         expect(printed).toContain('20:00');
         expect(printed).toMatch(/EDT|GMT-4/);
     });
@@ -154,8 +154,28 @@ describe('formatDeadline', () => {
 
         const printed = formatDeadline(midnightUtc);
 
-        expect(printed).toContain('May 5');
+        expect(printed).toContain('May\u00A05');
         expect(printed).toContain('12:00');
+    });
+
+    it('never splits a day from its month: a line may break only after a comma', async () => {
+        pretendBrowserZone('Europe/Rome');
+        /** A plain space with no comma before it: the one place a line must not break. */
+        const loose = /(?<!,) /;
+
+        const english = formatDeadline(midnightUtc);
+        expect(english).toContain('May\u00A05, 2026');
+        expect(english).not.toMatch(loose);
+
+        await loadLocale('it');
+        try {
+            const italian = formatDeadline(midnightUtc);
+            expect(italian).toContain('5\u00A0mag');
+            expect(italian).toContain(', ');
+            expect(italian).not.toMatch(loose);
+        } finally {
+            await loadLocale('en');
+        }
     });
 
     it('prints the month as a word in the active language', async () => {

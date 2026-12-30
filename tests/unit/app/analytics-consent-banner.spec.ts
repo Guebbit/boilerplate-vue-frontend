@@ -279,6 +279,83 @@ describe('AppAnalyticsConsentBanner: the line in the question’s place', () => 
         wrapper.unmount();
     });
 
+    it.each([
+        { where: 'nowhere', lands: 'on the line' },
+        { where: 'elsewhere', lands: 'where the person put it' }
+    ])(
+        'a line that comes after the save, the focus gone $where: it ends $lands',
+        async ({ where }) => {
+            accountRead.value = true;
+            // The question closes at the press; the account's no arrives once the save has ended.
+            deny.mockImplementation(() => {
+                promptOpen.value = false;
+            });
+            const wrapper = mount(AppAnalyticsConsentBanner, {
+                global: { plugins: [createPinia(), vuetify] },
+                attachTo: document.body
+            });
+            const outside = document.createElement('button');
+            document.body.append(outside);
+            const decline = wrapper.get<HTMLButtonElement>(
+                '[data-test="analytics-consent-decline"]'
+            );
+            decline.element.focus();
+            await decline.trigger('click');
+            await flushPromises();
+            expect(document.activeElement).toBe(document.body);
+            if (where === 'elsewhere') outside.focus();
+
+            disagreementOpen.value = true;
+            await flushPromises();
+
+            expect(document.activeElement).toBe(
+                where === 'elsewhere'
+                    ? outside
+                    : wrapper.get('[data-test="analytics-consent-text"]').element
+            );
+            outside.remove();
+            wrapper.unmount();
+        }
+    );
+
+    it.each([
+        { button: 'accept', press: grant },
+        { button: 'decline', press: deny }
+    ])(
+        '$button, then the focus used elsewhere and left: a later line takes none',
+        async ({ button, press }) => {
+            accountRead.value = true;
+            press.mockImplementation(() => {
+                promptOpen.value = false;
+            });
+            const wrapper = mount(AppAnalyticsConsentBanner, {
+                global: { plugins: [createPinia(), vuetify] },
+                attachTo: document.body
+            });
+            const pressed = wrapper.get<HTMLButtonElement>(
+                `[data-test="analytics-consent-${button}"]`
+            );
+            pressed.element.focus();
+            await pressed.trigger('click');
+            await flushPromises();
+
+            // Another field, used and then left: the focus is on `<body>` again.
+            const field = document.createElement('input');
+            document.body.append(field);
+            field.focus();
+            field.blur();
+            expect(document.activeElement).toBe(document.body);
+
+            disagreementOpen.value = true;
+            await flushPromises();
+
+            expect(wrapper.find('[data-test="analytics-consent-text"]').exists()).toBe(true);
+            expect(document.activeElement).toBe(document.body);
+            field.remove();
+            wrapper.unmount();
+        }
+    );
+
     it('takes no focus when the banner appears by itself', async () => {
         promptOpen.value = false;
         const wrapper = mount(AppAnalyticsConsentBanner, {
